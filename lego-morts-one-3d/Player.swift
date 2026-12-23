@@ -73,6 +73,13 @@ final class Player {
         cameraNode.position = SCNVector3(0, eyeHeight, 0)
     }
 
+    func setLook(yaw newYaw: Float, pitch newPitch: Float = 0) {
+        yaw = newYaw
+        pitch = max(-maxPitch, min(maxPitch, newPitch))
+        node.eulerAngles = SCNVector3(0, yaw, 0)
+        cameraNode.eulerAngles = SCNVector3(pitch, 0, 0)
+    }
+
     func setCrouching(_ crouch: Bool) {
         isCrouching = crouch
         let y = eyeHeight

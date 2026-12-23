@@ -69,7 +69,7 @@ enum SaveGameStore {
         let objective = GameDirector.Objective(rawValue: objectiveRaw)
         if objective == .won {
             slots[idx].finished = true
-            slots[idx].label = "Completed — you escaped"
+            slots[idx].label = L10n.tr("save.completed_escaped")
             slots[idx].objectiveRaw = objectiveRaw
             slots[idx].updatedAt = Date()
             save(slots)
@@ -88,22 +88,23 @@ enum SaveGameStore {
 
     static func title(for objective: GameDirector.Objective?) -> String {
         switch objective {
-        case .collectMetal: return "Obj 1 — Collect metals"
-        case .buildRoads: return "Obj 2 — Metal house / roads"
-        case .metalRoom: return "Obj 3 — Metal room chase"
-        case .giantHouse: return "Obj 4 — Giant house levers"
-        case .escapeVillage, .escapeRed: return "Obj 5 — Escape village"
-        case .sonnelvesZigzag: return "Obj 6 — Sonnelves zigzag house"
-        case .glytcherCave: return "Obj 7 — Glytcher cave"
-        case .glytcherBoss: return "Obj 8 — Glytcher boss"
-        case .findFinalLevers, .elevatorEnd: return "Obj 6 — Sonnelves zigzag house"
-        case .won: return "Completed"
-        case .none: return "Unknown objective"
+        case .collectMetal: return L10n.tr("save.obj1")
+        case .buildRoads: return L10n.tr("save.obj2")
+        case .metalRoom: return L10n.tr("save.obj3")
+        case .giantHouse: return L10n.tr("save.obj4")
+        case .escapeVillage, .escapeRed: return L10n.tr("save.obj5")
+        case .sonnelvesZigzag: return L10n.tr("save.obj6")
+        case .glytcherCave: return L10n.tr("save.obj7")
+        case .glytcherBoss: return L10n.tr("save.obj8")
+        case .findFinalLevers, .elevatorEnd: return L10n.tr("save.obj6")
+        case .won: return L10n.tr("save.completed")
+        case .none: return L10n.tr("save.unknown")
         }
     }
 
     static func formattedDate(_ date: Date) -> String {
         let f = DateFormatter()
+        f.locale = .current
         f.dateStyle = .medium
         f.timeStyle = .short
         return f.string(from: date)

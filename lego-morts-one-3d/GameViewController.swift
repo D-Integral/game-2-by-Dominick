@@ -61,6 +61,26 @@ final class GameViewController: UIViewController {
         setupUI()
         setupDirectorCallbacks()
         showMainMenu()
+        applyAppStoreScreenshotLaunch()
+    }
+
+    /// Debug-only launch modes used to capture App Store screenshots.
+    private func applyAppStoreScreenshotLaunch() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-AppStoreScreenshot"), i + 1 < args.count else { return }
+        switch args[i + 1] {
+        case "menu":
+            break
+        case "intro":
+            beginNewGame()
+        default:
+            guard let raw = Int(args[i + 1]) else { return }
+            menuView?.removeFromSuperview()
+            menuView = nil
+            startGameplay(at: raw, quiet: true)
+        }
+        #endif
     }
 
     // MARK: Setup
@@ -139,6 +159,7 @@ final class GameViewController: UIViewController {
         hudLabel.font = .systemFont(ofSize: 20, weight: .bold)
         hudLabel.textColor = .white
         hudLabel.textAlignment = .center
+        hudLabel.numberOfLines = 0
         styleShadow(hudLabel)
         hudLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hudLabel)
@@ -152,7 +173,7 @@ final class GameViewController: UIViewController {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(messageLabel)
 
-        hintLabel.text = "Left finger: run   •   Right finger: look (works while running)"
+        hintLabel.text = L10n.tr("hud.controls")
         hintLabel.font = .systemFont(ofSize: 12, weight: .medium)
         hintLabel.textColor = UIColor(white: 0.7, alpha: 1)
         hintLabel.textAlignment = .center
@@ -205,7 +226,7 @@ final class GameViewController: UIViewController {
         deathView.isUserInteractionEnabled = false
         deathView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(deathView)
-        deathLabel.text = "YOU DIED\n\nTap to revive\n(same objective)"
+        deathLabel.text = L10n.tr("hud.death")
         deathLabel.font = .systemFont(ofSize: 26, weight: .heavy)
         deathLabel.textColor = .white
         deathLabel.textAlignment = .center
@@ -219,7 +240,7 @@ final class GameViewController: UIViewController {
         winView.isUserInteractionEnabled = false
         winView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(winView)
-        let winLabel = makeOverlayLabel("YOU ESCAPED!\n\nYou sealed GLYTCHER in the cave\nand rode the elevator out.\n\nTap to play again")
+        let winLabel = makeOverlayLabel(L10n.tr("hud.win"))
         winLabel.textColor = UIColor(red: 0.6, green: 1.0, blue: 0.7, alpha: 1)
         winView.addSubview(winLabel)
         pinCenter(winLabel, in: winView)
@@ -233,7 +254,8 @@ final class GameViewController: UIViewController {
             objectiveLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
 
             hudLabel.topAnchor.constraint(equalTo: objectiveLabel.bottomAnchor, constant: 8),
-            hudLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            hudLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            hudLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
 
             messageLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             messageLabel.topAnchor.constraint(equalTo: view.centerYAnchor, constant: 70),
@@ -267,20 +289,20 @@ final class GameViewController: UIViewController {
     private func setupActionButtons() {
         func styleAction(_ b: UIButton, title: String, color: UIColor) {
             b.setTitle(title, for: .normal)
-            b.titleLabel?.font = .systemFont(ofSize: 16, weight: .bold)
+            b.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
             b.setTitleColor(.white, for: .normal)
             b.backgroundColor = color
             b.layer.cornerRadius = 10
             b.isHidden = true
             b.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(b)
-            b.widthAnchor.constraint(equalToConstant: 88).isActive = true
+            b.widthAnchor.constraint(equalToConstant: 108).isActive = true
             b.heightAnchor.constraint(equalToConstant: 44).isActive = true
         }
-        styleAction(jumpButton, title: "JUMP", color: UIColor(red: 0.1, green: 0.45, blue: 0.85, alpha: 0.92))
-        styleAction(crouchButton, title: "CROUCH", color: UIColor(red: 0.35, green: 0.35, blue: 0.15, alpha: 0.92))
-        styleAction(freezeButton, title: "FREEZE", color: UIColor(red: 0.15, green: 0.45, blue: 0.9, alpha: 0.92))
-        styleAction(cutButton, title: "CUT", color: UIColor(red: 0.7, green: 0.1, blue: 0.15, alpha: 0.92))
+        styleAction(jumpButton, title: L10n.tr("btn.jump"), color: UIColor(red: 0.1, green: 0.45, blue: 0.85, alpha: 0.92))
+        styleAction(crouchButton, title: L10n.tr("btn.crouch"), color: UIColor(red: 0.35, green: 0.35, blue: 0.15, alpha: 0.92))
+        styleAction(freezeButton, title: L10n.tr("btn.freeze"), color: UIColor(red: 0.15, green: 0.45, blue: 0.9, alpha: 0.92))
+        styleAction(cutButton, title: L10n.tr("btn.cut"), color: UIColor(red: 0.7, green: 0.1, blue: 0.15, alpha: 0.92))
 
         jumpButton.addTarget(self, action: #selector(tapJump), for: .touchUpInside)
         crouchButton.addTarget(self, action: #selector(tapCrouch), for: .touchUpInside)
@@ -344,14 +366,16 @@ final class GameViewController: UIViewController {
         startGameplay(at: slot.objectiveRaw)
     }
 
-    private func startGameplay(at objectiveRaw: Int?) {
+    private func startGameplay(at objectiveRaw: Int?, quiet: Bool = false) {
         gameStarted = true
         setGameplayHUDHidden(false)
         director.start(at: objectiveRaw)
-        if objectiveRaw != nil {
-            showMessage("Continue — same objective.")
-        } else {
-            showMessage("Left = run. Right = look. GOD RED chase: look back!")
+        if !quiet {
+            if objectiveRaw != nil {
+                showMessage(L10n.tr("hud.continue"))
+            } else {
+                showMessage(L10n.tr("hud.start_hint"))
+            }
         }
         if displayLink == nil {
             let link = CADisplayLink(target: self, selector: #selector(step(_:)))
@@ -364,16 +388,16 @@ final class GameViewController: UIViewController {
     private func playIntro(completion: @escaping () -> Void) {
         let red = UIColor(red: 0.25, green: 0, blue: 0, alpha: 1)
         cutscenes.play(on: view, beats: [
-            .init(title: "THE CITY",
-                  body: "Night falls on the city.\nHumans walk the streets...\nGOD RED walks with them.",
+            .init(title: L10n.tr("intro.city.title"),
+                  body: L10n.tr("intro.city.body"),
                   duration: 4.5,
                   background: UIColor(red: 0.05, green: 0.02, blue: 0.08, alpha: 1)),
-            .init(title: "GOD RED FEEDS",
-                  body: "One human is caught.\nGOD RED eats.\nScreams fill the streets.",
+            .init(title: L10n.tr("intro.feeds.title"),
+                  body: L10n.tr("intro.feeds.body"),
                   duration: 4.0,
                   background: red),
-            .init(title: "SOME ESCAPE",
-                  body: "A few humans flee into the dark.\nThey reach a quiet village...\nBut GOD RED is still hungry.",
+            .init(title: L10n.tr("intro.escape.title"),
+                  body: L10n.tr("intro.escape.body"),
                   duration: 4.5,
                   background: UIColor(red: 0.02, green: 0.05, blue: 0.12, alpha: 1))
         ], completion: completion)
@@ -384,66 +408,66 @@ final class GameViewController: UIViewController {
         switch kind {
         case .wakeVillage:
             beats = [
-                .init(title: "CUTSCENE 1",
-                      body: "You wake up in the village.\nMetal glints in the dirt.\nSomething red is coming.",
+                .init(title: L10n.tr("cut.wake.title"),
+                      body: L10n.tr("cut.wake.body"),
                       duration: 4.0,
                       background: UIColor(red: 0.08, green: 0.1, blue: 0.05, alpha: 1))
             ]
         case .redTakesRock:
             beats = [
-                .init(title: "CUTSCENE 2",
-                      body: "GOD RED pulls a rock from the hole...",
+                .init(title: L10n.tr("cut.rock.title"),
+                      body: L10n.tr("cut.rock.body"),
                       duration: 3.2,
                       background: UIColor(red: 0.12, green: 0.05, blue: 0.02, alpha: 1)),
-                .init(title: "HE FALLS",
-                      body: "GOD RED falls into the hole.\nYou fall after him\ninto the metal hallway.",
+                .init(title: L10n.tr("cut.falls.title"),
+                      body: L10n.tr("cut.falls.body"),
                       duration: 3.5,
                       background: UIColor(red: 0.05, green: 0.05, blue: 0.12, alpha: 1)),
-                .init(title: "FROM THE HOLE",
-                      body: "GOD RED climbs out of the hole behind you.\n2 kilometers to the metal door.\nRUN — you can still look around!",
+                .init(title: L10n.tr("cut.hole.title"),
+                      body: L10n.tr("cut.hole.body"),
                       duration: 3.8,
                       background: UIColor(red: 0.35, green: 0, blue: 0, alpha: 1))
             ]
         case .redBreaksDoor:
             beats = [
-                .init(title: "CUTSCENE 3",
-                      body: "The metal door!\nGOD RED smashes it.\nTurn LEFT and keep running!",
+                .init(title: L10n.tr("cut.door.title"),
+                      body: L10n.tr("cut.door.body"),
                       duration: 4.2,
                       background: UIColor(red: 0.3, green: 0.02, blue: 0.02, alpha: 1))
             ]
         case .sonnelvesCeiling:
             beats = [
-                .init(title: "SONNELVES",
-                      body: "Something white moves on the ceiling...\nSONNELVES drops into the giant house.\nHide in the 10 lockers!",
+                .init(title: L10n.tr("cut.son.title"),
+                      body: L10n.tr("cut.son.body"),
                       duration: 4.5,
                       background: UIColor(white: 0.92, alpha: 1))
             ]
         case .escapeVillage:
             beats = [
-                .init(title: "ESCAPE",
-                      body: "You have 2 minutes and 30 seconds.\nIf time runs out — you die.\nHide. Run. Reach the north exit.",
+                .init(title: L10n.tr("cut.escape.title"),
+                      body: L10n.tr("cut.escape.body"),
                       duration: 4.5,
                       background: UIColor(red: 0.08, green: 0.02, blue: 0.02, alpha: 1))
             ]
         case .glytcherAppears:
             beats = [
-                .init(title: "THE CAVE",
-                      body: "A massive cave opens.\nSomething glitches in the dark.\nIts name is GLYTCHER.",
+                .init(title: L10n.tr("cut.cave.title"),
+                      body: L10n.tr("cut.cave.body"),
                       duration: 4.0,
                       background: UIColor(red: 0.05, green: 0.15, blue: 0.08, alpha: 1)),
-                .init(title: "ELECTRIFIED WATER",
-                      body: "Run the path. Jump the gaps — ten times.\nTouch the water and you die.\nGLYTCHER is hunting.",
+                .init(title: L10n.tr("cut.water.title"),
+                      body: L10n.tr("cut.water.body"),
                       duration: 4.0,
                       background: UIColor(red: 0.05, green: 0.1, blue: 0.3, alpha: 1))
             ]
         case .bossIntro:
             beats = [
-                .init(title: "BOSS FIGHT",
-                      body: "GLYTCHER again.\nFreeze him. Cut him.\nFour times — he still lives.",
+                .init(title: L10n.tr("cut.boss.title"),
+                      body: L10n.tr("cut.boss.body"),
                       duration: 4.0,
                       background: UIColor(red: 0.2, green: 0.05, blue: 0.25, alpha: 1)),
-                .init(title: "SEAL THE CAVE",
-                      body: "Use the machine. Cut his head.\nThen close the metal door outside.\nThe elevator is your only escape.",
+                .init(title: L10n.tr("cut.seal.title"),
+                      body: L10n.tr("cut.seal.body"),
                       duration: 4.2,
                       background: UIColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 1))
             ]
@@ -521,20 +545,20 @@ final class GameViewController: UIViewController {
         jumpscareLabel.textColor = .white
         switch killedBy {
         case .godRed, .sonnelves, .hole, .timeout:
-            jumpscareLabel.text = "GOD RED EATS YOUR HEAD\n\nSONNELVES TAKES YOUR HEART"
+            jumpscareLabel.text = L10n.tr("scare.default")
         case .glitch:
-            jumpscareLabel.text = "GLITCH PARTICLES\nTEAR YOU APART\n\nGOD RED & SONNELVES FEAST"
+            jumpscareLabel.text = L10n.tr("scare.glitch")
         case .electric:
-            jumpscareLabel.text = "ELECTRIFIED WATER\n\nGLYTCHER WATCHES YOU BURN"
+            jumpscareLabel.text = L10n.tr("scare.electric")
             jumpscareView.backgroundColor = UIColor(red: 0.05, green: 0.15, blue: 0.4, alpha: 1)
         case .glytcher:
-            jumpscareLabel.text = "GLYTCHER\nCONSUMES YOU\n\nSTATIC AND SCREAMS"
+            jumpscareLabel.text = L10n.tr("scare.glytcher")
             jumpscareView.backgroundColor = UIColor(red: 0.15, green: 0.35, blue: 0.1, alpha: 1)
         }
         if killedBy == .hole {
-            jumpscareLabel.text = "YOU LOOK UP...\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART"
+            jumpscareLabel.text = L10n.tr("scare.hole")
         } else if killedBy == .timeout {
-            jumpscareLabel.text = "TIME RAN OUT\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART"
+            jumpscareLabel.text = L10n.tr("scare.timeout")
         }
         jumpscareView.alpha = 0
         jumpscareView.isHidden = false
@@ -581,7 +605,7 @@ final class GameViewController: UIViewController {
             winView.isHidden = true
             _ = SaveGameStore.createNewGame()
             director.restart()
-            showMessage("New game — look back when GOD RED chases!")
+            showMessage(L10n.tr("hud.new_game"))
             return
         }
 

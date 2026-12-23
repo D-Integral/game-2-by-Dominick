@@ -42,28 +42,28 @@ final class MainMenuView: UIView {
         artView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(artView)
 
-        titleLabel.text = "Village Deads"
+        titleLabel.text = L10n.tr("game.title")
         titleLabel.font = .systemFont(ofSize: 34, weight: .black)
         titleLabel.textColor = UIColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)
         titleLabel.textAlignment = .center
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(titleLabel)
 
-        creatorLabel.text = "by Dominick Skorokhod"
+        creatorLabel.text = L10n.tr("game.creator")
         creatorLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         creatorLabel.textColor = UIColor(white: 0.82, alpha: 1)
         creatorLabel.textAlignment = .center
         creatorLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(creatorLabel)
 
-        let newGame = makeButton("New Game")
+        let newGame = makeButton(L10n.tr("menu.new_game"))
         newGame.addTarget(self, action: #selector(tapNew), for: .touchUpInside)
 
-        continueButton.setTitle("Continue", for: .normal)
+        continueButton.setTitle(L10n.tr("menu.continue"), for: .normal)
         style(continueButton)
         continueButton.addTarget(self, action: #selector(tapContinue), for: .touchUpInside)
 
-        let settings = makeButton("Settings")
+        let settings = makeButton(L10n.tr("menu.settings"))
         settings.addTarget(self, action: #selector(tapSettings), for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [newGame, continueButton, settings])
@@ -78,7 +78,7 @@ final class MainMenuView: UIView {
         settingsPanel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(settingsPanel)
 
-        settingsLabel.text = "Village Deads\nby Dominick Skorokhod\n\n• Sound: On\n• Controls: Left run / Right look\n• During GOD RED chase: look back — stick still flees\n\n(Tap anywhere to close)"
+        settingsLabel.text = L10n.tr("menu.settings.body")
         settingsLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         settingsLabel.textColor = .white
         settingsLabel.textAlignment = .center
@@ -130,7 +130,7 @@ final class MainMenuView: UIView {
         addSubview(savesPanel)
 
         let header = UILabel()
-        header.text = "YOUR GAMES"
+        header.text = L10n.tr("menu.saves.title")
         header.font = .systemFont(ofSize: 20, weight: .black)
         header.textColor = UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1)
         header.textAlignment = .center
@@ -138,7 +138,7 @@ final class MainMenuView: UIView {
         savesPanel.addSubview(header)
 
         let subtitle = UILabel()
-        subtitle.text = "Pick a game to continue from the same objective"
+        subtitle.text = L10n.tr("menu.saves.subtitle")
         subtitle.font = .systemFont(ofSize: 13, weight: .medium)
         subtitle.textColor = UIColor(white: 0.7, alpha: 1)
         subtitle.textAlignment = .center
@@ -154,7 +154,7 @@ final class MainMenuView: UIView {
         savesStack.translatesAutoresizingMaskIntoConstraints = false
         savesScroll.addSubview(savesStack)
 
-        let back = makeButton("Back")
+        let back = makeButton(L10n.tr("menu.saves.back"))
         back.addTarget(self, action: #selector(closeSaves), for: .touchUpInside)
         back.translatesAutoresizingMaskIntoConstraints = false
         savesPanel.addSubview(back)
@@ -199,7 +199,7 @@ final class MainMenuView: UIView {
         let slots = SaveGameStore.allSlots()
         if slots.isEmpty {
             let empty = UILabel()
-            empty.text = "No games yet.\nStart a New Game."
+            empty.text = L10n.tr("menu.saves.empty")
             empty.font = .systemFont(ofSize: 16, weight: .semibold)
             empty.textColor = UIColor(white: 0.65, alpha: 1)
             empty.textAlignment = .center
@@ -211,8 +211,11 @@ final class MainMenuView: UIView {
         for (index, slot) in slots.enumerated() {
             let row = UIButton(type: .system)
             let date = SaveGameStore.formattedDate(slot.updatedAt)
-            let status = slot.finished ? "WON" : "CONTINUE"
-            row.setTitle("#\(index + 1)  \(slot.label)\n\(date)  ·  \(status)", for: .normal)
+            let status = slot.finished ? L10n.tr("menu.saves.won") : L10n.tr("menu.saves.continue")
+            let label = slot.finished
+                ? L10n.tr("save.completed_escaped")
+                : SaveGameStore.title(for: GameDirector.Objective(rawValue: slot.objectiveRaw))
+            row.setTitle("#\(index + 1)  \(label)\n\(date)  ·  \(status)", for: .normal)
             row.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
             row.titleLabel?.numberOfLines = 2
             row.titleLabel?.textAlignment = .center

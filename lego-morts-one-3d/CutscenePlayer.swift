@@ -50,7 +50,7 @@ final class CutscenePlayer {
         body.translatesAutoresizingMaskIntoConstraints = false
 
         let tip = UILabel()
-        tip.text = "Tap to continue"
+        tip.text = L10n.tr("cutscene.tap")
         tip.font = .systemFont(ofSize: 13, weight: .medium)
         tip.textColor = UIColor(white: 0.65, alpha: 1)
         tip.textAlignment = .center

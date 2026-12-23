@@ -161,7 +161,7 @@ final class GameDirector {
         glytcherFrozen = true
         world.glytcher.setFrozen(true)
         glytcherChasing = false
-        onMessage?("GLYTCHER frozen!")
+        onMessage?(L10n.tr("msg.frozen"))
         setActionButtons()
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
             guard let self, self.objective == .glytcherBoss, !self.awaitingDoorSeal else { return }
@@ -169,7 +169,7 @@ final class GameDirector {
                 self.glytcherFrozen = false
                 self.world.glytcher.setFrozen(false)
                 self.glytcherChasing = true
-                self.onMessage?("GLYTCHER thaws!")
+                self.onMessage?(L10n.tr("msg.thaws"))
             }
             self.freezeReady = true
             self.setActionButtons()
@@ -179,13 +179,13 @@ final class GameDirector {
     func tapCut() {
         guard objective == .glytcherBoss, glytcherFrozen, !awaitingDoorSeal else {
             if objective == .glytcherBoss && !glytcherFrozen {
-                onMessage?("Freeze GLYTCHER first!")
+                onMessage?(L10n.tr("msg.freeze_first"))
             }
             return
         }
         bossCycles += 1
         world.runHeadMachine()
-        onMessage?("Cut! (\(bossCycles)/4) — he is still alive...")
+        onMessage?(L10n.tr("msg.cut", bossCycles))
         glytcherFrozen = false
         freezeReady = true
         world.glytcher.setFrozen(false)
@@ -193,9 +193,9 @@ final class GameDirector {
             awaitingDoorSeal = true
             glytcherChasing = false
             world.glytcher.park()
-            onMessage?("Now close the metal door OUTSIDE the cave!")
+            onMessage?(L10n.tr("msg.close_door"))
             showBeam(at: world.caveDoorOutsidePos)
-            onObjective?("OBJECTIVE 8\nSeal the cave door — then take the elevator")
+            onObjective?(L10n.tr("obj8.seal"))
         } else {
             glytcherChasing = true
             // Respawn a still-living Glytcher body
@@ -203,7 +203,7 @@ final class GameDirector {
             world.glytcher.spawn(at: world.bossArenaOrigin)
         }
         setActionButtons()
-        setHUD("Freeze + cut GLYTCHER: \(min(bossCycles, 4))/4")
+        setHUD(L10n.tr("hud.boss", min(bossCycles, 4)))
     }
 
     func update(dt: Float, move: SIMD2<Float>) {
@@ -298,7 +298,7 @@ final class GameDirector {
         falling = true
         redChasing = false
         sonChasing = false
-        onMessage?("You fall... looking up...")
+        onMessage?(L10n.tr("msg.fall_look"))
         world.player.lookUpThenDie { [weak self] in
             self?.falling = false
             self?.die(killedBy: .hole)
@@ -395,7 +395,7 @@ final class GameDirector {
             catchGrace = 6.0
         }
         redChasing = true
-        onMessage?("GOD RED is behind you — RUN!")
+        onMessage?(L10n.tr("msg.red_behind"))
     }
 
     // MARK: Objectives
@@ -405,9 +405,9 @@ final class GameDirector {
 
         case .collectMetal:
             collectMetals()
-            setHUD("Metal: \(metalCarried) / \(firstMetalGoal)")
+            setHUD(L10n.tr("hud.metal", metalCarried, firstMetalGoal))
             if metalCarried >= firstMetalGoal {
-                onMessage?("20 metals! Bring them to the metal house.")
+                onMessage?(L10n.tr("msg.metals_done"))
                 enter(.buildRoads)
             }
 
@@ -417,12 +417,12 @@ final class GameDirector {
                 metalDeposited += metalCarried
                 metalCarried = 0
                 broughtToHouse = true
-                onMessage?("Metal stored! (\(metalDeposited)/\(totalMetalGoal))")
+                onMessage?(L10n.tr("msg.metal_stored", metalDeposited, totalMetalGoal))
             }
-            setHUD("Deposited: \(metalDeposited) / \(totalMetalGoal)   Carried: \(metalCarried)")
+            setHUD(L10n.tr("hud.deposited", metalDeposited, totalMetalGoal, metalCarried))
             if broughtToHouse && metalDeposited >= totalMetalGoal {
                 world.buildRoadsToEveryHouse()
-                onMessage?("Roads built to every house!")
+                onMessage?(L10n.tr("msg.roads"))
                 enter(.metalRoom)
             }
 
@@ -437,55 +437,55 @@ final class GameDirector {
             let m = Int(max(0, surviveTimer)) / 60
             let s = Int(max(0, surviveTimer)) % 60
             setHUD(world.player.isHiding
-                   ? String(format: "HIDDEN  %d:%02d left", m, s)
-                   : String(format: "Escape! %d:%02d — hide in lockers!", m, s))
+                   ? L10n.tr("hud.hidden", m, s)
+                   : L10n.tr("hud.escape", m, s))
             if surviveTimer <= 0 {
-                onMessage?("Time ran out...")
+                onMessage?(L10n.tr("msg.time_out"))
                 die(killedBy: .timeout)
                 return
             }
             if !world.player.isHiding && reachedGoal(world.exitGoal) {
                 redChasing = false
                 world.godRed.park()
-                onMessage?("You escaped the village — into a house...")
+                onMessage?(L10n.tr("msg.escaped_house"))
                 enter(.sonnelvesZigzag)
             }
 
         case .sonnelvesZigzag:
-            setHUD("SONNELVES (18)! Left/right ×10 — crouch & jump!")
+            setHUD(L10n.tr("hud.zigzag"))
             if world.zigzagExitReached(world.player.position) {
                 sonChasing = false
                 world.sonnelves.park()
-                onMessage?("You escaped SONNELVES — a massive cave ahead...")
+                onMessage?(L10n.tr("msg.escaped_son"))
                 enter(.glytcherCave)
             }
 
         case .glytcherCave:
-            setHUD("GLYTCHER cave — run, jump the gaps ×10!")
+            setHUD(L10n.tr("hud.cave"))
             if world.caveExitReached(world.player.position) {
                 glytcherChasing = false
                 world.glytcher.park()
-                onMessage?("Deeper in the cave — the boss fight...")
+                onMessage?(L10n.tr("msg.boss_ahead"))
                 enter(.glytcherBoss)
             }
 
         case .glytcherBoss:
             if awaitingDoorSeal {
-                setHUD("Close the cave metal door from OUTSIDE!")
+                setHUD(L10n.tr("hud.close_door"))
                 if !world.caveDoorClosed && world.nearCaveDoorOutside(world.player.position) {
-                    onMessage?("You seal the cave door!")
+                    onMessage?(L10n.tr("msg.door_sealed"))
                     world.closeCaveDoor { [weak self] in
                         self?.world.openCaveElevator()
                         self?.showBeam(at: self?.world.caveElevatorWorldPos ?? .zero)
-                        self?.onMessage?("Elevator open — escape!")
-                        self?.setHUD("Enter the elevator to escape!")
+                        self?.onMessage?(L10n.tr("msg.elevator"))
+                        self?.setHUD(L10n.tr("hud.elevator"))
                     }
                 }
                 if world.caveElevatorOpen && dist(world.caveElevatorWorldPos) < 3.5 {
                     win()
                 }
             } else {
-                setHUD("Freeze + cut GLYTCHER: \(bossCycles)/4")
+                setHUD(L10n.tr("hud.boss", bossCycles))
             }
 
         case .findFinalLevers, .elevatorEnd:
@@ -499,7 +499,7 @@ final class GameDirector {
     private func updateMetalRoom(dt: Float) {
         switch roomPhase {
         case .goToHole:
-            setHUD("Find the hole — GOD RED comes from there")
+            setHUD(L10n.tr("hud.find_hole"))
             if dist(world.holeCenter) < holeRadius {
                 triggerFall()
             }
@@ -509,8 +509,8 @@ final class GameDirector {
 
         case .run16km:
             let leftKm = max(0, world.run16km - world.player.position.x) / 1000
-            let grace = catchGrace > 0 ? String(format: "  (head start %.0fs)", catchGrace) : ""
-            setHUD(String(format: "RUN 2 km!  %.2f km left%@", leftKm, grace))
+            let grace = catchGrace > 0 ? L10n.tr("hud.head_start", catchGrace) : ""
+            setHUD(L10n.tr("hud.run2km", leftKm, grace))
             // Reached the metal door at the end of the first hall.
             if world.player.position.x >= world.run16km - 6 {
                 guard !doorBreakStarted else { break }
@@ -521,22 +521,22 @@ final class GameDirector {
             }
 
         case .doorBreaking:
-            setHUD("Metal door! GOD RED is breaking it — then turn LEFT!")
+            setHUD(L10n.tr("hud.door_break"))
 
         case .run8km:
             let leftKm = max(0, world.run8km - world.player.position.z) / 1000
-            let grace = catchGrace > 0 ? String(format: "  (head start %.0fs)", catchGrace) : ""
-            setHUD(String(format: "Turned LEFT — keep running!  %.2f km left%@", leftKm, grace))
+            let grace = catchGrace > 0 ? L10n.tr("hud.head_start", catchGrace) : ""
+            setHUD(L10n.tr("hud.turned_left", leftKm, grace))
             if world.player.position.z >= world.run8km - 5 {
                 roomPhase = .closeGate
-                onMessage?("Close the metal gate!")
+                onMessage?(L10n.tr("msg.close_gate"))
                 showBeam(at: world.exitDoorPos)
             }
 
         case .closeGate:
-            setHUD("Close the metal gate!")
+            setHUD(L10n.tr("hud.close_gate"))
             if dist(world.exitDoorPos) < 4.5 && !world.gateClosed {
-                onMessage?("You slam the metal gate!")
+                onMessage?(L10n.tr("msg.slammed_gate"))
                 var p = world.player.position
                 p.z = max(p.z, world.run8km + 2)
                 world.player.position = p
@@ -548,7 +548,7 @@ final class GameDirector {
     }
 
     private func playDoorBreakCutsceneThenSmash() {
-        onMessage?("You found the metal door — GOD RED is breaking it!")
+        onMessage?(L10n.tr("msg.found_door"))
         let smash = { [weak self] in
             guard let self, self.objective == .metalRoom else { return }
             self.world.breakMetalDoor {
@@ -563,7 +563,7 @@ final class GameDirector {
                 self.world.godRed.spawn(at: SIMD3<Float>(self.world.run16km - 120, self.world.roomY, 0))
                 self.redChasing = true
                 self.catchGrace = 14.0
-                self.onMessage?("Door broken! Turn LEFT and RUN — you have time!")
+                self.onMessage?(L10n.tr("msg.door_broken"))
                 self.showBeam(at: self.world.exitDoorPos)
             }
         }
@@ -583,10 +583,10 @@ final class GameDirector {
         let pos = world.player.position
 
         if world.tryPickupKey(at: pos) {
-            onMessage?("You found the KEY!")
+            onMessage?(L10n.tr("msg.key"))
         }
         if world.tryUnlockDoor(at: pos) {
-            onMessage?("Locked room unlocked!")
+            onMessage?(L10n.tr("msg.unlocked"))
         }
 
         if !tookLockedLever && !world.lockedRoomLever.isHidden && world.lockedDoorOpen {
@@ -595,7 +595,7 @@ final class GameDirector {
                 world.lockedRoomLever.isHidden = true
                 tookLockedLever = true
                 giantLeversTaken += 1
-                onMessage?("Locked-room lever! (\(giantLeversTaken)/3)")
+                onMessage?(L10n.tr("msg.lever_room", giantLeversTaken))
             }
         }
 
@@ -605,7 +605,7 @@ final class GameDirector {
                 world.tunnelLever.isHidden = true
                 tookTunnelLever = true
                 giantLeversTaken += 1
-                onMessage?("Tunnel lever! (\(giantLeversTaken)/3)")
+                onMessage?(L10n.tr("msg.lever_tunnel", giantLeversTaken))
             }
         }
 
@@ -615,29 +615,29 @@ final class GameDirector {
                 world.waterLever.isHidden = true
                 tookWaterLever = true
                 giantLeversTaken += 1
-                onMessage?("Underwater lever! (\(giantLeversTaken)/3)")
+                onMessage?(L10n.tr("msg.lever_water", giantLeversTaken))
             }
         }
 
         if giantLeversTaken >= 3 {
             waitingEscapeDoor = true
             showBeam(at: world.houseEscapePos)
-            setHUD("All levers! Return to the LITTLE METAL ROOM escape door!")
+            setHUD(L10n.tr("hud.levers_done"))
             if world.nearHouseEscape(pos) {
                 sonChasing = false
                 world.sonnelves.park()
                 world.showGiantHouse(false)
-                onMessage?("You escape through the little metal room!")
+                onMessage?(L10n.tr("msg.escaped_house_room"))
                 enter(.escapeVillage)
             }
             return
         }
 
         var bits: [String] = []
-        bits.append(tookLockedLever ? "Room✓" : (world.hasKey ? "Unlock room" : "Find KEY"))
-        bits.append(tookTunnelLever ? "Tunnel✓" : "Tunnel")
-        bits.append(tookWaterLever ? "Water✓" : "Dive")
-        setHUD("Levers \(giantLeversTaken)/3 — " + bits.joined(separator: " · ") + "  |  Hide in lockers!")
+        bits.append(tookLockedLever ? L10n.tr("bit.room_ok") : (world.hasKey ? L10n.tr("bit.unlock") : L10n.tr("bit.key")))
+        bits.append(tookTunnelLever ? L10n.tr("bit.tunnel_ok") : L10n.tr("bit.tunnel"))
+        bits.append(tookWaterLever ? L10n.tr("bit.water_ok") : L10n.tr("bit.dive"))
+        setHUD(L10n.tr("hud.levers", giantLeversTaken, bits.joined(separator: " · ")))
     }
 
     private func collectMetals() {
@@ -667,7 +667,7 @@ final class GameDirector {
         onCutscene?(.redTakesRock) { [weak self] in
             guard let self else { return }
             self.playingCutscene = false
-            self.onMessage?("You fall into the hole!")
+            self.onMessage?(L10n.tr("msg.fell_hole"))
             self.world.enterMetalRoom()
             self.world.resetMetalDoor()
             self.doorBreakStarted = false
@@ -678,10 +678,10 @@ final class GameDirector {
                 self.world.godRed.spawn(at: self.world.redHoleSpawn)
                 self.redChasing = true
                 self.catchGrace = 10.0
-                self.onMessage?("GOD RED comes from the hole — RUN 2 kilometers!")
-                self.onObjective?("OBJECTIVE 3\nGOD RED from the hole — run 2 km, then turn LEFT")
+                self.onMessage?(L10n.tr("msg.red_hole"))
+                self.onObjective?(L10n.tr("obj3.run"))
                 self.showBeam(at: self.world.breakDoorPos)
-                self.setHUD("RUN 2 km!  2.00 km left")
+                self.setHUD(L10n.tr("hud.run2km_start"))
             }
         }
     }
@@ -691,7 +691,7 @@ final class GameDirector {
         world.godRed.park()
         world.leaveMetalRoom()
         world.player.place(at: world.littleMetalRoomPos, yaw: 0)
-        onMessage?("Gate closed — little metal room & gigantic house ahead!")
+        onMessage?(L10n.tr("msg.gate_closed"))
         enter(.giantHouse)
     }
 
@@ -700,39 +700,39 @@ final class GameDirector {
     private func updateInteractHint() {
         var hint: String?
         if objective == .metalRoom && roomPhase == .run8km {
-            hint = "You turned LEFT — keep running forward"
+            hint = L10n.tr("hint.left_forward")
         } else if redChasing && catchGrace <= 0 && !world.player.isHiding {
-            hint = "Hold forward to run — right finger looks around"
+            hint = L10n.tr("hint.hold_run")
         } else if catchGrace > 0 && redChasing {
-            hint = "GO! Head start — hold forward down the hall"
+            hint = L10n.tr("hint.head_start")
         } else if objective == .escapeVillage || objective == .giantHouse {
             if world.player.isHiding {
-                hint = "Tap once to leave locker"
+                hint = L10n.tr("hint.leave_locker")
             } else if world.nearestLocker(to: world.player.position, within: lockerRadius) != nil {
-                hint = "Tap once to hide in locker"
+                hint = L10n.tr("hint.hide_locker")
             } else if objective == .giantHouse && waitingEscapeDoor {
-                hint = "Return to the little metal room escape door"
+                hint = L10n.tr("hint.escape_door")
             } else if objective == .giantHouse {
-                hint = "Take 3 levers — hide from SONNELVES in lockers"
+                hint = L10n.tr("hint.levers")
             }
         } else if objective == .sonnelvesZigzag {
             if world.inCrouchZone(world.player.position) {
-                hint = "CROUCH — Sonnelves broke the wall!"
+                hint = L10n.tr("hint.crouch")
             } else if world.inGlitchZone(world.player.position) {
-                hint = "JUMP over the glitch particles!"
+                hint = L10n.tr("hint.jump_glitch")
             } else {
-                hint = "Zigzag left/right — Jump & Crouch buttons"
+                hint = L10n.tr("hint.zigzag")
             }
         } else if objective == .glytcherCave {
-            hint = "Run the pads — JUMP the water gaps!"
+            hint = L10n.tr("hint.cave")
         } else if objective == .glytcherBoss {
             hint = awaitingDoorSeal
-                ? "Seal the door outside, then elevator"
-                : "Freeze button, then Cut button (×4)"
+                ? L10n.tr("hint.seal")
+                : L10n.tr("hint.boss")
         } else if objective == .metalRoom && roomPhase == .closeGate {
-            hint = "Close the metal gate"
+            hint = L10n.tr("hint.gate")
         } else if objective == .buildRoads && !broughtToHouse {
-            hint = "Find the shiny METAL house"
+            hint = L10n.tr("hint.metal_house")
         }
         if hint != interactHint {
             interactHint = hint
@@ -744,14 +744,14 @@ final class GameDirector {
         guard objective == .escapeVillage || objective == .giantHouse else { return }
         if world.player.isHiding {
             world.player.setHidden(false)
-            onMessage?("You leave the locker.")
+            onMessage?(L10n.tr("msg.leave_locker"))
             return
         }
         if let locker = world.nearestLocker(to: world.player.position, within: lockerRadius) {
             let w = locker.presentation.worldPosition
             world.player.position = SIMD3<Float>(w.x, 0, w.z)
             world.player.setHidden(true)
-            onMessage?("You hide in the locker...")
+            onMessage?(L10n.tr("msg.hide_locker"))
         }
     }
 
@@ -817,23 +817,23 @@ final class GameDirector {
 
         switch next {
         case .collectMetal:
-            onObjective?("OBJECTIVE 1\nCollect 20 metals")
-            setHUD("Metal: \(metalCarried) / \(firstMetalGoal)")
+            onObjective?(L10n.tr("obj1"))
+            setHUD(L10n.tr("hud.metal", metalCarried, firstMetalGoal))
 
         case .buildRoads:
-            onObjective?("OBJECTIVE 2\nBring metal to the METAL house — 35 total")
-            setHUD("Deposited: \(metalDeposited) / \(totalMetalGoal)   Carried: \(metalCarried)")
-            onMessage?("Look for the shiny metal house!")
+            onObjective?(L10n.tr("obj2"))
+            setHUD(L10n.tr("hud.deposited", metalDeposited, totalMetalGoal, metalCarried))
+            onMessage?(L10n.tr("msg.metal_house"))
 
         case .metalRoom:
             roomPhase = .goToHole
             doorBreakStarted = false
-            onObjective?("OBJECTIVE 3\nEnter the hole — run 2 km, metal door, turn LEFT")
+            onObjective?(L10n.tr("obj3"))
             showBeam(at: world.holeCenter)
-            setHUD("Find the hole — GOD RED comes from there")
+            setHUD(L10n.tr("hud.find_hole"))
 
         case .giantHouse:
-            onObjective?("OBJECTIVE 4\nGiant house — 3 levers, hide from SONNELVES\nThen escape via the little metal room")
+            onObjective?(L10n.tr("obj4"))
             giantLeversTaken = 0
             tookLockedLever = false
             tookTunnelLever = false
@@ -846,20 +846,20 @@ final class GameDirector {
                                                    world.giantHouseOrigin.z + 30))
             sonChasing = true
             showBeam(at: SIMD3<Float>(world.giantHouseOrigin.x - 50, 0, world.giantHouseOrigin.z - 100))
-            setHUD("Levers 0/3 — Find KEY · Tunnel · Dive  |  Hide!")
+            setHUD(L10n.tr("hud.levers_start"))
 
         case .escapeVillage, .escapeRed:
-            onObjective?("OBJECTIVE 5\nEscape the village in 2:30 — or die")
+            onObjective?(L10n.tr("obj5"))
             world.showGiantHouse(false)
             world.forceNoHoles = false
             world.player.place(at: world.spawn, yaw: world.spawnYaw)
             spawnRedBehindPlayer()
             surviveTimer = escapeDeadline
             showBeam(at: world.exitGoal)
-            setHUD("Escape! 2:30 — hide in lockers!")
+            setHUD(L10n.tr("hud.escape_start"))
 
         case .sonnelvesZigzag:
-            onObjective?("OBJECTIVE 6\nHouse chase — SONNELVES speed 18\nLeft/right ×10 — crouch & jump!")
+            onObjective?(L10n.tr("obj6"))
             world.showGiantHouse(false)
             world.showEndArea(.zigzag)
             world.player.place(at: world.zigzagOrigin, yaw: Float.pi)
@@ -870,10 +870,10 @@ final class GameDirector {
             catchGrace = 3
             showBeam(at: world.zigzagEndPos)
             setActionButtons()
-            setHUD("SONNELVES! Zigzag — crouch low, jump glitch floors!")
+            setHUD(L10n.tr("hud.zigzag_start"))
 
         case .glytcherCave:
-            onObjective?("OBJECTIVE 7\nGLYTCHER cave — run, then jump ×10\nWater gaps kill!")
+            onObjective?(L10n.tr("obj7"))
             world.showEndArea(.cave)
             if let first = world.cavePlatforms.first {
                 world.player.place(at: first, yaw: Float.pi)
@@ -884,10 +884,10 @@ final class GameDirector {
             catchGrace = 4
             if let last = world.cavePlatforms.last { showBeam(at: last) }
             setActionButtons()
-            setHUD("Run → JUMP the water gaps ×10!")
+            setHUD(L10n.tr("hud.cave_start"))
 
         case .glytcherBoss:
-            onObjective?("OBJECTIVE 8\nBOSS — freeze & cut GLYTCHER 4 times\nThen seal the door & elevator")
+            onObjective?(L10n.tr("obj8"))
             world.showEndArea(.boss)
             bossCycles = 0
             awaitingDoorSeal = false
@@ -901,7 +901,7 @@ final class GameDirector {
             glytcherChasing = true
             catchGrace = 3
             setActionButtons()
-            setHUD("Freeze + cut GLYTCHER: 0/4")
+            setHUD(L10n.tr("hud.boss_start"))
 
         case .findFinalLevers, .elevatorEnd:
             configure(for: .sonnelvesZigzag)
@@ -909,6 +909,12 @@ final class GameDirector {
         case .won:
             break
         }
+
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-AppStoreScreenshot") {
+            prepareAppStoreScreenshot()
+        }
+        #endif
     }
 
     private func restore(to saved: Objective) {
@@ -933,7 +939,10 @@ final class GameDirector {
             world.buildRoadsToEveryHouse()
         }
         enter(saved)
-        onMessage?("Continue — back to your objective.")
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-AppStoreScreenshot") { return }
+        #endif
+        onMessage?(L10n.tr("hud.continue_restore"))
     }
 
     private func showBeam(at pos: SIMD3<Float>) {
@@ -967,7 +976,7 @@ final class GameDirector {
         guard isDead else { return }
         isDead = false
         resetForCurrentObjective()
-        onMessage?("You revived — same objective.")
+        onMessage?(L10n.tr("msg.revived"))
         configure(for: objective)
     }
 
@@ -1092,4 +1101,64 @@ final class GameDirector {
             onHUD?(text)
         }
     }
+
+    #if DEBUG
+    /// Stage readable App Store shots: keep monsters posed in view, no chase deaths.
+    func prepareAppStoreScreenshot() {
+        catchGrace = 999
+        redChasing = false
+        sonChasing = false
+        glytcherChasing = false
+
+        switch objective {
+        case .collectMetal, .buildRoads:
+            world.player.place(at: world.spawn, yaw: 0)
+            lookAt(world.depositHouse, pitch: -0.18)
+
+        case .escapeVillage, .escapeRed:
+            world.player.place(at: SIMD3<Float>(0, 0, 62), yaw: 0)
+            world.godRed.spawn(at: SIMD3<Float>(0, 0, 50))
+            lookAt(world.godRed.node.simdPosition, pitch: -0.05)
+
+        case .giantHouse:
+            world.showGiantHouse(true)
+            let stand = SIMD3<Float>(world.giantHouseOrigin.x, 0, world.giantHouseOrigin.z + 18)
+            world.player.place(at: stand, yaw: Float.pi)
+            world.sonnelves.spawn(at: SIMD3<Float>(world.giantHouseOrigin.x, 0, world.giantHouseOrigin.z + 6))
+            lookAt(world.sonnelves.node.simdPosition, pitch: -0.04)
+
+        case .sonnelvesZigzag:
+            world.showEndArea(.zigzag)
+            // Stand in the first left-turn corridor so walls and SONNELVES read clearly.
+            world.player.place(at: SIMD3<Float>(world.zigzagOrigin.x - 1, 0, world.zigzagOrigin.z - 5.5), yaw: 0)
+            world.sonnelves.spawn(at: SIMD3<Float>(world.zigzagOrigin.x - 9, 0, world.zigzagOrigin.z - 8))
+            lookAt(world.sonnelves.node.simdPosition, pitch: -0.05)
+
+        case .glytcherCave:
+            world.showEndArea(.cave)
+            if let first = world.cavePlatforms.first {
+                world.player.place(at: first, yaw: 0)
+            }
+            world.glytcher.spawn(at: SIMD3<Float>(world.caveOrigin.x, 0, world.caveOrigin.z - 28))
+            if let last = world.cavePlatforms.dropFirst().first {
+                lookAt(last, pitch: -0.22)
+            }
+
+        case .glytcherBoss:
+            world.showEndArea(.boss)
+            world.player.place(at: SIMD3<Float>(world.bossArenaOrigin.x, 0, world.bossArenaOrigin.z + 16), yaw: 0)
+            world.glytcher.spawn(at: world.bossArenaOrigin)
+            lookAt(world.glytcher.node.simdPosition, pitch: -0.04)
+
+        default:
+            world.player.setLook(yaw: world.player.yaw, pitch: -0.16)
+        }
+    }
+
+    private func lookAt(_ target: SIMD3<Float>, pitch: Float) {
+        let dx = target.x - world.player.position.x
+        let dz = target.z - world.player.position.z
+        world.player.setLook(yaw: atan2(-dx, -dz), pitch: pitch)
+    }
+    #endif
 }

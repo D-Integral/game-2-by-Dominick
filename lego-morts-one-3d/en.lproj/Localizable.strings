@@ -1,0 +1,177 @@
+/* Menu */
+"game.title" = "Village Deads";
+"game.creator" = "by Dominick Skorokhod";
+"menu.new_game" = "New Game";
+"menu.continue" = "Continue";
+"menu.settings" = "Settings";
+"menu.settings.body" = "Village Deads\nby Dominick Skorokhod\n\n• Sound: On\n• Controls: Left run / Right look\n• During GOD RED chase: look back — stick still flees\n\n(Tap anywhere to close)";
+"menu.saves.title" = "YOUR GAMES";
+"menu.saves.subtitle" = "Pick a game to continue from the same objective";
+"menu.saves.back" = "Back";
+"menu.saves.empty" = "No games yet.\nStart a New Game.";
+"menu.saves.won" = "WON";
+"menu.saves.continue" = "CONTINUE";
+
+/* HUD / controls */
+"hud.controls" = "Left finger: run   •   Right finger: look (works while running)";
+"hud.death" = "YOU DIED\n\nTap to revive\n(same objective)";
+"hud.win" = "YOU ESCAPED!\n\nYou sealed GLYTCHER in the cave\nand rode the elevator out.\n\nTap to play again";
+"hud.continue" = "Continue — same objective.";
+"hud.continue_restore" = "Continue — back to your objective.";
+"hud.start_hint" = "Left = run. Right = look. GOD RED chase: look back!";
+"hud.new_game" = "New game — look back when GOD RED chases!";
+"cutscene.tap" = "Tap to continue";
+
+"btn.jump" = "JUMP";
+"btn.crouch" = "CROUCH";
+"btn.freeze" = "FREEZE";
+"btn.cut" = "CUT";
+
+/* Jumpscares */
+"scare.default" = "GOD RED EATS YOUR HEAD\n\nSONNELVES TAKES YOUR HEART";
+"scare.glitch" = "GLITCH PARTICLES\nTEAR YOU APART\n\nGOD RED & SONNELVES FEAST";
+"scare.electric" = "ELECTRIFIED WATER\n\nGLYTCHER WATCHES YOU BURN";
+"scare.glytcher" = "GLYTCHER\nCONSUMES YOU\n\nSTATIC AND SCREAMS";
+"scare.hole" = "YOU LOOK UP...\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART";
+"scare.timeout" = "TIME RAN OUT\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART";
+
+/* Intro / cutscenes */
+"intro.city.title" = "THE CITY";
+"intro.city.body" = "Night falls on the city.\nHumans walk the streets...\nGOD RED walks with them.";
+"intro.feeds.title" = "GOD RED FEEDS";
+"intro.feeds.body" = "One human is caught.\nGOD RED eats.\nScreams fill the streets.";
+"intro.escape.title" = "SOME ESCAPE";
+"intro.escape.body" = "A few humans flee into the dark.\nThey reach a quiet village...\nBut GOD RED is still hungry.";
+
+"cut.wake.title" = "CUTSCENE 1";
+"cut.wake.body" = "You wake up in the village.\nMetal glints in the dirt.\nSomething red is coming.";
+"cut.rock.title" = "CUTSCENE 2";
+"cut.rock.body" = "GOD RED pulls a rock from the hole...";
+"cut.falls.title" = "HE FALLS";
+"cut.falls.body" = "GOD RED falls into the hole.\nYou fall after him\ninto the metal hallway.";
+"cut.hole.title" = "FROM THE HOLE";
+"cut.hole.body" = "GOD RED climbs out of the hole behind you.\n2 kilometers to the metal door.\nRUN — you can still look around!";
+"cut.door.title" = "CUTSCENE 3";
+"cut.door.body" = "The metal door!\nGOD RED smashes it.\nTurn LEFT and keep running!";
+"cut.son.title" = "SONNELVES";
+"cut.son.body" = "Something white moves on the ceiling...\nSONNELVES drops into the giant house.\nHide in the 10 lockers!";
+"cut.escape.title" = "ESCAPE";
+"cut.escape.body" = "You have 2 minutes and 30 seconds.\nIf time runs out — you die.\nHide. Run. Reach the north exit.";
+"cut.cave.title" = "THE CAVE";
+"cut.cave.body" = "A massive cave opens.\nSomething glitches in the dark.\nIts name is GLYTCHER.";
+"cut.water.title" = "ELECTRIFIED WATER";
+"cut.water.body" = "Run the path. Jump the gaps — ten times.\nTouch the water and you die.\nGLYTCHER is hunting.";
+"cut.boss.title" = "BOSS FIGHT";
+"cut.boss.body" = "GLYTCHER again.\nFreeze him. Cut him.\nFour times — he still lives.";
+"cut.seal.title" = "SEAL THE CAVE";
+"cut.seal.body" = "Use the machine. Cut his head.\nThen close the metal door outside.\nThe elevator is your only escape.";
+
+/* Objectives */
+"obj1" = "OBJECTIVE 1\nCollect 20 metals";
+"obj2" = "OBJECTIVE 2\nBring metal to the METAL house — 35 total";
+"obj3" = "OBJECTIVE 3\nEnter the hole — run 2 km, metal door, turn LEFT";
+"obj3.run" = "OBJECTIVE 3\nGOD RED from the hole — run 2 km, then turn LEFT";
+"obj4" = "OBJECTIVE 4\nGiant house — 3 levers, hide from SONNELVES\nThen escape via the little metal room";
+"obj5" = "OBJECTIVE 5\nEscape the village in 2:30 — or die";
+"obj6" = "OBJECTIVE 6\nHouse chase — SONNELVES speed 18\nLeft/right ×10 — crouch & jump!";
+"obj7" = "OBJECTIVE 7\nGLYTCHER cave — run, then jump ×10\nWater gaps kill!";
+"obj8" = "OBJECTIVE 8\nBOSS — freeze & cut GLYTCHER 4 times\nThen seal the door & elevator";
+"obj8.seal" = "OBJECTIVE 8\nSeal the cave door — then take the elevator";
+
+/* Messages */
+"msg.frozen" = "GLYTCHER frozen!";
+"msg.thaws" = "GLYTCHER thaws!";
+"msg.freeze_first" = "Freeze GLYTCHER first!";
+"msg.cut" = "Cut! (%d/4) — he is still alive...";
+"msg.close_door" = "Now close the metal door OUTSIDE the cave!";
+"msg.fall_look" = "You fall... looking up...";
+"msg.red_behind" = "GOD RED is behind you — RUN!";
+"msg.metals_done" = "20 metals! Bring them to the metal house.";
+"msg.metal_stored" = "Metal stored! (%d/%d)";
+"msg.roads" = "Roads built to every house!";
+"msg.time_out" = "Time ran out...";
+"msg.escaped_house" = "You escaped the village — into a house...";
+"msg.escaped_son" = "You escaped SONNELVES — a massive cave ahead...";
+"msg.boss_ahead" = "Deeper in the cave — the boss fight...";
+"msg.door_sealed" = "You seal the cave door!";
+"msg.elevator" = "Elevator open — escape!";
+"msg.key" = "You found the KEY!";
+"msg.unlocked" = "Locked room unlocked!";
+"msg.lever_room" = "Locked-room lever! (%d/3)";
+"msg.lever_tunnel" = "Tunnel lever! (%d/3)";
+"msg.lever_water" = "Underwater lever! (%d/3)";
+"msg.escaped_house_room" = "You escape through the little metal room!";
+"msg.fell_hole" = "You fall into the hole!";
+"msg.red_hole" = "GOD RED comes from the hole — RUN 2 kilometers!";
+"msg.gate_closed" = "Gate closed — little metal room & gigantic house ahead!";
+"msg.close_gate" = "Close the metal gate!";
+"msg.slammed_gate" = "You slam the metal gate!";
+"msg.found_door" = "You found the metal door — GOD RED is breaking it!";
+"msg.door_broken" = "Door broken! Turn LEFT and RUN — you have time!";
+"msg.leave_locker" = "You leave the locker.";
+"msg.hide_locker" = "You hide in the locker...";
+"msg.metal_house" = "Look for the shiny metal house!";
+"msg.revived" = "You revived — same objective.";
+
+/* HUD lines */
+"hud.metal" = "Metal: %d / %d";
+"hud.deposited" = "Deposited: %d / %d   Carried: %d";
+"hud.hidden" = "HIDDEN  %d:%02d left";
+"hud.escape" = "Escape! %d:%02d — hide in lockers!";
+"hud.zigzag" = "SONNELVES (18)! Left/right ×10 — crouch & jump!";
+"hud.cave" = "GLYTCHER cave — run, jump the gaps ×10!";
+"hud.close_door" = "Close the cave metal door from OUTSIDE!";
+"hud.elevator" = "Enter the elevator to escape!";
+"hud.boss" = "Freeze + cut GLYTCHER: %d/4";
+"hud.find_hole" = "Find the hole — GOD RED comes from there";
+"hud.run2km" = "RUN 2 km!  %.2f km left%@";
+"hud.head_start" = "  (head start %.0fs)";
+"hud.door_break" = "Metal door! GOD RED is breaking it — then turn LEFT!";
+"hud.turned_left" = "Turned LEFT — keep running!  %.2f km left%@";
+"hud.close_gate" = "Close the metal gate!";
+"hud.levers_done" = "All levers! Return to the LITTLE METAL ROOM escape door!";
+"hud.levers" = "Levers %d/3 — %@  |  Hide in lockers!";
+"hud.levers_start" = "Levers 0/3 — Find KEY · Tunnel · Dive  |  Hide!";
+"hud.escape_start" = "Escape! 2:30 — hide in lockers!";
+"hud.zigzag_start" = "SONNELVES! Zigzag — crouch low, jump glitch floors!";
+"hud.cave_start" = "Run → JUMP the water gaps ×10!";
+"hud.boss_start" = "Freeze + cut GLYTCHER: 0/4";
+"hud.run2km_start" = "RUN 2 km!  2.00 km left";
+
+"bit.room_ok" = "Room✓";
+"bit.unlock" = "Unlock room";
+"bit.key" = "Find KEY";
+"bit.tunnel_ok" = "Tunnel✓";
+"bit.tunnel" = "Tunnel";
+"bit.water_ok" = "Water✓";
+"bit.dive" = "Dive";
+
+/* Hints */
+"hint.left_forward" = "You turned LEFT — keep running forward";
+"hint.hold_run" = "Hold forward to run — right finger looks around";
+"hint.head_start" = "GO! Head start — hold forward down the hall";
+"hint.leave_locker" = "Tap once to leave locker";
+"hint.hide_locker" = "Tap once to hide in locker";
+"hint.escape_door" = "Return to the little metal room escape door";
+"hint.levers" = "Take 3 levers — hide from SONNELVES in lockers";
+"hint.crouch" = "CROUCH — Sonnelves broke the wall!";
+"hint.jump_glitch" = "JUMP over the glitch particles!";
+"hint.zigzag" = "Zigzag left/right — Jump & Crouch buttons";
+"hint.cave" = "Run the pads — JUMP the water gaps!";
+"hint.seal" = "Seal the door outside, then elevator";
+"hint.boss" = "Freeze button, then Cut button (×4)";
+"hint.gate" = "Close the metal gate";
+"hint.metal_house" = "Find the shiny METAL house";
+
+/* Save slots */
+"save.obj1" = "Obj 1 — Collect metals";
+"save.obj2" = "Obj 2 — Metal house / roads";
+"save.obj3" = "Obj 3 — Metal room chase";
+"save.obj4" = "Obj 4 — Giant house levers";
+"save.obj5" = "Obj 5 — Escape village";
+"save.obj6" = "Obj 6 — Sonnelves zigzag house";
+"save.obj7" = "Obj 7 — Glytcher cave";
+"save.obj8" = "Obj 8 — Glytcher boss";
+"save.completed" = "Completed";
+"save.completed_escaped" = "Completed — you escaped";
+"save.unknown" = "Unknown objective";

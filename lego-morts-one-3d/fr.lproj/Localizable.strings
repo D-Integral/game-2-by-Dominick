@@ -1,0 +1,177 @@
+/* Menu */
+"game.title" = "Village Deads";
+"game.creator" = "de Dominick Skorokhod";
+"menu.new_game" = "Nouvelle partie";
+"menu.continue" = "Continuer";
+"menu.settings" = "Réglages";
+"menu.settings.body" = "Village Deads\nde Dominick Skorokhod\n\n• Son : activé\n• Commandes : gauche courir / droite regarder\n• Pendant la poursuite de GOD RED : regardez derrière — le stick fuit toujours\n\n(Touchez n'importe où pour fermer)";
+"menu.saves.title" = "VOS PARTIES";
+"menu.saves.subtitle" = "Choisissez une partie pour reprendre au même objectif";
+"menu.saves.back" = "Retour";
+"menu.saves.empty" = "Aucune partie pour l'instant.\nLancez une nouvelle partie.";
+"menu.saves.won" = "GAGNÉ";
+"menu.saves.continue" = "CONTINUER";
+
+/* HUD / controls */
+"hud.controls" = "Doigt gauche : courir   •   Doigt droit : regarder (même en courant)";
+"hud.death" = "TU ES MORT\n\nTouchez pour revivre\n(même objectif)";
+"hud.win" = "TU T'ES ÉCHAPPÉ !\n\nTu as enfermé GLYTCHER dans la grotte\net pris l'ascenseur.\n\nTouchez pour rejouer";
+"hud.continue" = "Continuer — même objectif.";
+"hud.continue_restore" = "Continuer — retour à votre objectif.";
+"hud.start_hint" = "Gauche = courir. Droite = regarder. Poursuite GOD RED : regardez derrière !";
+"hud.new_game" = "Nouvelle partie — regardez derrière quand GOD RED vous poursuit !";
+"cutscene.tap" = "Touchez pour continuer";
+
+"btn.jump" = "SAUTER";
+"btn.crouch" = "BAISSER";
+"btn.freeze" = "GELER";
+"btn.cut" = "COUPER";
+
+/* Jumpscares */
+"scare.default" = "GOD RED MANGE TA TÊTE\n\nSONNELVES PREND TON CŒUR";
+"scare.glitch" = "LES PARTICULES GLITCH\nTE DÉCHIRENT\n\nGOD RED ET SONNELVES FESTOIENT";
+"scare.electric" = "EAU ÉLECTRIFIÉE\n\nGLYTCHER TE REGARDE BRÛLER";
+"scare.glytcher" = "GLYTCHER\nTE DÉVORE\n\nPARASITES ET CRIS";
+"scare.hole" = "TU LÈVES LES YEUX...\n\nGOD RED MANGE TA TÊTE\nSONNELVES PREND TON CŒUR";
+"scare.timeout" = "LE TEMPS EST ÉCOULÉ\n\nGOD RED MANGE TA TÊTE\nSONNELVES PREND TON CŒUR";
+
+/* Intro / cutscenes */
+"intro.city.title" = "LA VILLE";
+"intro.city.body" = "La nuit tombe sur la ville.\nDes humains marchent dans les rues...\nGOD RED marche avec eux.";
+"intro.feeds.title" = "GOD RED SE NOURRIT";
+"intro.feeds.body" = "Un humain est attrapé.\nGOD RED mange.\nDes cris remplissent les rues.";
+"intro.escape.title" = "CERTAINS S'ÉCHAPPENT";
+"intro.escape.body" = "Quelques humains fuient dans le noir.\nIls atteignent un village calme...\nMais GOD RED a encore faim.";
+
+"cut.wake.title" = "CINÉMATIQUE 1";
+"cut.wake.body" = "Tu te réveilles dans le village.\nDu métal brille dans la terre.\nQuelque chose de rouge approche.";
+"cut.rock.title" = "CINÉMATIQUE 2";
+"cut.rock.body" = "GOD RED sort un rocher du trou...";
+"cut.falls.title" = "IL TOMBE";
+"cut.falls.body" = "GOD RED tombe dans le trou.\nTu tombes après lui\ndans le couloir de métal.";
+"cut.hole.title" = "DEPUIS LE TROU";
+"cut.hole.body" = "GOD RED sort du trou derrière toi.\n2 kilomètres jusqu'à la porte de métal.\nCOURS — tu peux encore regarder autour !";
+"cut.door.title" = "CINÉMATIQUE 3";
+"cut.door.body" = "La porte de métal !\nGOD RED la fracasse.\nTourne à GAUCHE et continue de courir !";
+"cut.son.title" = "SONNELVES";
+"cut.son.body" = "Quelque chose de blanc bouge au plafond...\nSONNELVES tombe dans la maison géante.\nCache-toi dans les 10 casiers !";
+"cut.escape.title" = "FUITE";
+"cut.escape.body" = "Tu as 2 minutes et 30 secondes.\nSi le temps s'écoule — tu meurs.\nCache-toi. Cours. Atteins la sortie nord.";
+"cut.cave.title" = "LA GROTTE";
+"cut.cave.body" = "Une grotte immense s'ouvre.\nQuelque chose grésille dans le noir.\nSon nom est GLYTCHER.";
+"cut.water.title" = "EAU ÉLECTRIFIÉE";
+"cut.water.body" = "Cours sur le chemin. Saute les trous — dix fois.\nTouche l'eau et tu meurs.\nGLYTCHER chasse.";
+"cut.boss.title" = "COMBAT FINAL";
+"cut.boss.body" = "GLYTCHER encore.\nGèle-le. Coupe-le.\nQuatre fois — il vit toujours.";
+"cut.seal.title" = "SCELLE LA GROTTE";
+"cut.seal.body" = "Utilise la machine. Coupe sa tête.\nPuis ferme la porte de métal dehors.\nL'ascenseur est ta seule issue.";
+
+/* Objectives */
+"obj1" = "OBJECTIF 1\nRamasse 20 métaux";
+"obj2" = "OBJECTIF 2\nApporte le métal à la maison MÉTAL — 35 au total";
+"obj3" = "OBJECTIF 3\nEntre dans le trou — cours 2 km, porte de métal, tourne à GAUCHE";
+"obj3.run" = "OBJECTIF 3\nGOD RED sort du trou — cours 2 km, puis tourne à GAUCHE";
+"obj4" = "OBJECTIF 4\nMaison géante — 3 leviers, cache-toi de SONNELVES\nPuis sors par la petite salle de métal";
+"obj5" = "OBJECTIF 5\nFuis le village en 2:30 — ou tu meurs";
+"obj6" = "OBJECTIF 6\nPoursuite — SONNELVES vitesse 18\nGauche/droite ×10 — baisse-toi et saute !";
+"obj7" = "OBJECTIF 7\nGrotte de GLYTCHER — cours, puis saute ×10\nLes trous d'eau tuent !";
+"obj8" = "OBJECTIF 8\nBOSS — gèle et coupe GLYTCHER 4 fois\nPuis scelle la porte et prends l'ascenseur";
+"obj8.seal" = "OBJECTIF 8\nScelle la porte de la grotte — puis prends l'ascenseur";
+
+/* Messages */
+"msg.frozen" = "GLYTCHER est gelé !";
+"msg.thaws" = "GLYTCHER dégèle !";
+"msg.freeze_first" = "Gèle GLYTCHER d'abord !";
+"msg.cut" = "Coupé ! (%d/4) — il est encore vivant...";
+"msg.close_door" = "Maintenant ferme la porte de métal DEHORS !";
+"msg.fall_look" = "Tu tombes... tu lèves les yeux...";
+"msg.red_behind" = "GOD RED est derrière toi — COURS !";
+"msg.metals_done" = "20 métaux ! Apporte-les à la maison de métal.";
+"msg.metal_stored" = "Métal rangé ! (%d/%d)";
+"msg.roads" = "Des routes mènent à chaque maison !";
+"msg.time_out" = "Le temps est écoulé...";
+"msg.escaped_house" = "Tu as fui le village — dans une maison...";
+"msg.escaped_son" = "Tu as échappé à SONNELVES — une grotte immense devant...";
+"msg.boss_ahead" = "Plus loin dans la grotte — le combat final...";
+"msg.door_sealed" = "Tu scelles la porte de la grotte !";
+"msg.elevator" = "Ascenseur ouvert — fuis !";
+"msg.key" = "Tu as trouvé la CLÉ !";
+"msg.unlocked" = "Salle verrouillée ouverte !";
+"msg.lever_room" = "Levier de la salle ! (%d/3)";
+"msg.lever_tunnel" = "Levier du tunnel ! (%d/3)";
+"msg.lever_water" = "Levier sous l'eau ! (%d/3)";
+"msg.escaped_house_room" = "Tu sors par la petite salle de métal !";
+"msg.fell_hole" = "Tu tombes dans le trou !";
+"msg.red_hole" = "GOD RED sort du trou — COURS 2 kilomètres !";
+"msg.gate_closed" = "Grille fermée — petite salle de métal et maison géante devant !";
+"msg.close_gate" = "Ferme la grille de métal !";
+"msg.slammed_gate" = "Tu claques la grille de métal !";
+"msg.found_door" = "Tu as trouvé la porte de métal — GOD RED la casse !";
+"msg.door_broken" = "Porte cassée ! Tourne à GAUCHE et COURS — tu as le temps !";
+"msg.leave_locker" = "Tu sors du casier.";
+"msg.hide_locker" = "Tu te caches dans le casier...";
+"msg.metal_house" = "Cherche la maison de métal brillante !";
+"msg.revived" = "Tu as revécu — même objectif.";
+
+/* HUD lines */
+"hud.metal" = "Métal : %d / %d";
+"hud.deposited" = "Déposé : %d / %d   Porté : %d";
+"hud.hidden" = "CACHÉ  %d:%02d restantes";
+"hud.escape" = "Fuis ! %d:%02d — cache-toi dans les casiers !";
+"hud.zigzag" = "SONNELVES (18) ! Gauche/droite ×10 — baisse-toi et saute !";
+"hud.cave" = "Grotte GLYTCHER — cours, saute les trous ×10 !";
+"hud.close_door" = "Ferme la porte de métal DEHORS !";
+"hud.elevator" = "Entre dans l'ascenseur pour fuir !";
+"hud.boss" = "Gèle + coupe GLYTCHER : %d/4";
+"hud.find_hole" = "Trouve le trou — GOD RED en sort";
+"hud.run2km" = "COURS 2 km !  %.2f km restants%@";
+"hud.head_start" = "  (avance %.0fs)";
+"hud.door_break" = "Porte de métal ! GOD RED la casse — puis tourne à GAUCHE !";
+"hud.turned_left" = "Tourné à GAUCHE — continue !  %.2f km restants%@";
+"hud.close_gate" = "Ferme la grille de métal !";
+"hud.levers_done" = "Tous les leviers ! Retourne à la porte de la PETITE SALLE DE MÉTAL !";
+"hud.levers" = "Leviers %d/3 — %@  |  Cache-toi dans les casiers !";
+"hud.levers_start" = "Leviers 0/3 — Trouve la CLÉ · Tunnel · Plonge  |  Cache-toi !";
+"hud.escape_start" = "Fuis ! 2:30 — cache-toi dans les casiers !";
+"hud.zigzag_start" = "SONNELVES ! Zigzag — baisse-toi, saute les sols glitch !";
+"hud.cave_start" = "Cours → SAUTE les trous d'eau ×10 !";
+"hud.boss_start" = "Gèle + coupe GLYTCHER : 0/4";
+"hud.run2km_start" = "COURS 2 km !  2.00 km restants";
+
+"bit.room_ok" = "Salle✓";
+"bit.unlock" = "Ouvre la salle";
+"bit.key" = "Trouve la CLÉ";
+"bit.tunnel_ok" = "Tunnel✓";
+"bit.tunnel" = "Tunnel";
+"bit.water_ok" = "Eau✓";
+"bit.dive" = "Plonge";
+
+/* Hints */
+"hint.left_forward" = "Tu as tourné à GAUCHE — continue tout droit";
+"hint.hold_run" = "Maintiens l'avant pour courir — le doigt droit regarde";
+"hint.head_start" = "GO ! Avance — maintiens l'avant dans le couloir";
+"hint.leave_locker" = "Touche une fois pour sortir du casier";
+"hint.hide_locker" = "Touche une fois pour te cacher dans le casier";
+"hint.escape_door" = "Retourne à la porte de sortie de la petite salle de métal";
+"hint.levers" = "Prends 3 leviers — cache-toi de SONNELVES dans les casiers";
+"hint.crouch" = "BAISSE-TOI — Sonnelves a cassé le mur !";
+"hint.jump_glitch" = "SAUTE par-dessus les particules glitch !";
+"hint.zigzag" = "Zigzag gauche/droite — boutons Sauter et Baisser";
+"hint.cave" = "Cours sur les dalles — SAUTE les trous d'eau !";
+"hint.seal" = "Scelle la porte dehors, puis l'ascenseur";
+"hint.boss" = "Bouton Geler, puis bouton Couper (×4)";
+"hint.gate" = "Ferme la grille de métal";
+"hint.metal_house" = "Trouve la maison MÉTAL brillante";
+
+/* Save slots */
+"save.obj1" = "Obj 1 — Ramasser les métaux";
+"save.obj2" = "Obj 2 — Maison de métal / routes";
+"save.obj3" = "Obj 3 — Poursuite salle de métal";
+"save.obj4" = "Obj 4 — Leviers maison géante";
+"save.obj5" = "Obj 5 — Fuir le village";
+"save.obj6" = "Obj 6 — Maison zigzag Sonnelves";
+"save.obj7" = "Obj 7 — Grotte Glytcher";
+"save.obj8" = "Obj 8 — Boss Glytcher";
+"save.completed" = "Terminé";
+"save.completed_escaped" = "Terminé — tu t'es échappé";
+"save.unknown" = "Objectif inconnu";
