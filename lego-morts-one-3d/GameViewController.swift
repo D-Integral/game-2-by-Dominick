@@ -2,7 +2,7 @@
  //  GameViewController.swift
 //  lego-morts-one-3d
 //
-//  LEGO MORTS ONE - first-person LEGO horror survival game.
+//  Village Deads by Dominick Skorokhod — first-person horror survival game.
 //  Left finger = move. Right finger = look (works while moving).
 //  Tap near a locker (or the hint) to hide / leave.
 //
@@ -365,7 +365,7 @@ final class GameViewController: UIViewController {
         let red = UIColor(red: 0.25, green: 0, blue: 0, alpha: 1)
         cutscenes.play(on: view, beats: [
             .init(title: "THE CITY",
-                  body: "Night falls on the LEGO city.\nHumans walk the streets...\nGOD RED walks with them.",
+                  body: "Night falls on the city.\nHumans walk the streets...\nGOD RED walks with them.",
                   duration: 4.5,
                   background: UIColor(red: 0.05, green: 0.02, blue: 0.08, alpha: 1)),
             .init(title: "GOD RED FEEDS",

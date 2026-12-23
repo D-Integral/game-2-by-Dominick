@@ -16,6 +16,7 @@ final class MainMenuView: UIView {
 
     private let artView = MenuArtView()
     private let titleLabel = UILabel()
+    private let creatorLabel = UILabel()
     private let continueButton = UIButton(type: .system)
     private let settingsPanel = UIView()
     private let settingsLabel = UILabel()
@@ -41,12 +42,19 @@ final class MainMenuView: UIView {
         artView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(artView)
 
-        titleLabel.text = "LEGO MORTS ONE"
+        titleLabel.text = "Village Deads"
         titleLabel.font = .systemFont(ofSize: 34, weight: .black)
         titleLabel.textColor = UIColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)
         titleLabel.textAlignment = .center
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(titleLabel)
+
+        creatorLabel.text = "by Dominick Skorokhod"
+        creatorLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        creatorLabel.textColor = UIColor(white: 0.82, alpha: 1)
+        creatorLabel.textAlignment = .center
+        creatorLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(creatorLabel)
 
         let newGame = makeButton("New Game")
         newGame.addTarget(self, action: #selector(tapNew), for: .touchUpInside)
@@ -70,7 +78,7 @@ final class MainMenuView: UIView {
         settingsPanel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(settingsPanel)
 
-        settingsLabel.text = "Settings\n\n• Sound: On\n• Controls: Left run / Right look\n• During GOD RED chase: look back — stick still flees\n\n(Tap anywhere to close)"
+        settingsLabel.text = "Village Deads\nby Dominick Skorokhod\n\n• Sound: On\n• Controls: Left run / Right look\n• During GOD RED chase: look back — stick still flees\n\n(Tap anywhere to close)"
         settingsLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         settingsLabel.textColor = .white
         settingsLabel.textAlignment = .center
@@ -93,6 +101,10 @@ final class MainMenuView: UIView {
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
 
+            creatorLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
+            creatorLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            creatorLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.topAnchor.constraint(equalTo: artView.bottomAnchor, constant: 28),
             stack.widthAnchor.constraint(equalToConstant: 220),
@@ -100,7 +112,7 @@ final class MainMenuView: UIView {
             settingsPanel.centerXAnchor.constraint(equalTo: centerXAnchor),
             settingsPanel.centerYAnchor.constraint(equalTo: centerYAnchor),
             settingsPanel.widthAnchor.constraint(equalToConstant: 300),
-            settingsPanel.heightAnchor.constraint(equalToConstant: 220),
+            settingsPanel.heightAnchor.constraint(equalToConstant: 260),
             settingsLabel.centerXAnchor.constraint(equalTo: settingsPanel.centerXAnchor),
             settingsLabel.centerYAnchor.constraint(equalTo: settingsPanel.centerYAnchor),
             settingsLabel.leadingAnchor.constraint(equalTo: settingsPanel.leadingAnchor, constant: 16),
