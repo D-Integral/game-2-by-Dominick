@@ -44,10 +44,14 @@ final class GameDirector {
     private enum MetalRoomPhase {
         case goToHole
         case rockCutscene
-        case run16km      // Red from the hole — run 16 km to the metal door
-        case doorBreaking  // door at 16 km — Red breaks it
-        case run8km        // run another 8 km
+        case chase
+        case hanging
+        case mineCart
         case closeGate
+        // Old names kept so leftover switch cases still compile if referenced.
+        case run16km
+        case doorBreaking
+        case run8km
     }
 
     private let world: GameWorld
@@ -77,6 +81,13 @@ final class GameDirector {
     private var roomPhase: MetalRoomPhase = .goToHole
     private var cutsceneDoorPlayed = false
     private var sonCeilingPlayed = false
+    private var holeCodeProgress: [String] = []
+    private let holeCode = ["red", "green", "blue", "black"]
+    private var health = 3
+    private var hangDone = false
+    private var cartTimer: Float = 0
+    private var lavaHit = false
+    private var crouchHit = false
 
     private(set) var redChasing = false
     private var sonChasing = false
@@ -107,6 +118,7 @@ final class GameDirector {
     var onCutscene: ((CutsceneKind, @escaping () -> Void) -> Void)?
     var onSaveProgress: ((Int) -> Void)?
     var onActionButtons: ((ActionButtons) -> Void)?
+    var onBloodDamage: ((Int) -> Void)?
 
     struct ActionButtons {
         var jump = false
@@ -216,8 +228,11 @@ final class GameDirector {
 
         updateHazardVisibility()
 
-        if !world.player.isHiding {
+        if !world.player.isHiding && roomPhase != .hanging && roomPhase != .mineCart {
             movePlayer(dt: dt, move: move)
+        } else if roomPhase == .mineCart {
+            world.player.updateVertical(dt: dt, floorY: world.roomY)
+            checkChaseHazards()
         }
         updateMonsters(dt: dt)
         checkHazardDeath()
@@ -230,29 +245,15 @@ final class GameDirector {
         // Camera look is always free (never locked to movement).
         // In the metal hallway chase, stick-forward follows the hall so you can
         // look around (even back at Red) while still running the correct way.
-        let forward: SIMD3<Float>
-        let right: SIMD3<Float>
-        if objective == .metalRoom && world.inMetalRoom &&
-            (roomPhase == .run16km || roomPhase == .run8km || roomPhase == .closeGate) {
-            let along: SIMD3<Float>
-            switch roomPhase {
-            case .run8km, .closeGate:
-                along = SIMD3<Float>(0, 0, 1)   // second hall after left turn (+Z)
-            default:
-                along = SIMD3<Float>(1, 0, 0)   // first hall (+X)
-            }
-            forward = along
-            right = SIMD3<Float>(-along.z, 0, along.x)
-        } else {
-            forward = world.player.forward
-            right = world.player.right
-        }
+        let forward = world.player.forward
+        let right = world.player.right
 
         var delta = forward * move.y + right * move.x
         delta.y = 0
         let len = simd_length(delta)
         if len > 0.001 {
-            delta = delta / len * playerSpeed * dt
+            let speed = (objective == .metalRoom && world.inMetalRoom) ? 10 : playerSpeed
+            delta = delta / len * speed * dt
             var pos = world.player.position
             if !world.isBlocked(x: pos.x + delta.x, z: pos.z) { pos.x += delta.x }
             if !world.isBlocked(x: pos.x, z: pos.z + delta.z) { pos.z += delta.z }
@@ -268,6 +269,52 @@ final class GameDirector {
             floorY = 0
         }
         world.player.updateVertical(dt: dt, floorY: floorY)
+        trySecretWall()
+        world.leaveSecretHouseIfNeeded()
+        checkChaseHazards()
+    }
+
+    private func trySecretWall() {
+        guard !world.inMetalRoom, world.endAreaActive == .none else { return }
+        if !world.secretHouseInside && world.nearSecretWall(world.player.position) {
+            world.enterSecretHouse()
+            onMessage?(L10n.tr("msg.secret_inside"))
+        } else if world.secretHouseInside && world.nearSecretWall(world.player.position) {
+            world.leaveSecretHouse()
+            onMessage?(L10n.tr("msg.secret_leave"))
+        }
+    }
+
+    private func checkChaseHazards() {
+        guard objective == .metalRoom, world.inMetalRoom, roomPhase == .chase || roomPhase == .mineCart else { return }
+        let p = world.player.position
+        if roomPhase == .chase && world.inChaseLava(p) {
+            if p.y < world.roomY + 0.55 {
+                if !lavaHit {
+                    lavaHit = true
+                    takeDamage()
+                }
+            }
+        } else {
+            lavaHit = false
+        }
+        if world.inChaseCrouchZone(p) && !world.player.isCrouching {
+            if !crouchHit {
+                crouchHit = true
+                takeDamage()
+            }
+        } else if !world.inChaseCrouchZone(p) {
+            crouchHit = false
+        }
+    }
+
+    private func takeDamage() {
+        health -= 1
+        onBloodDamage?(health)
+        onMessage?(L10n.tr("msg.blood_damage"))
+        if health <= 0 {
+            die(killedBy: .timeout)
+        }
     }
 
     private func updateHazardVisibility() {
@@ -309,10 +356,11 @@ final class GameDirector {
         let y = world.inMetalRoom ? world.roomY : Float(0)
         if redChasing {
             let speed = world.inMetalRoom ? redSpeedMetal : redSpeed
-            if objective == .metalRoom && roomPhase == .doorBreaking {
-                world.godRed.chase(toward: world.breakDoorPos, speed: speed, dt: dt, keepY: y)
+            let target = redChaseTarget()
+            if world.inMetalRoom {
+                chaseWithCollision(world.godRed, toward: target, speed: speed, dt: dt, keepY: y)
             } else {
-                world.godRed.chase(toward: world.player.position, speed: speed, dt: dt, keepY: y)
+                world.godRed.chase(toward: target, speed: speed, dt: dt, keepY: y)
             }
             world.godRed.updateWalk(dt: dt)
         } else {
@@ -341,7 +389,7 @@ final class GameDirector {
 
         let metalSafe = objective == .metalRoom &&
             (roomPhase == .goToHole || roomPhase == .rockCutscene ||
-             roomPhase == .doorBreaking || world.gateClosed)
+             roomPhase == .hanging || roomPhase == .closeGate || world.metalDoorClosed)
         let radius = world.inMetalRoom ? catchRadiusMetal : catchRadius
         if redChasing && !metalSafe &&
             world.godRed.groundDistance(to: world.player.position) < radius {
@@ -376,6 +424,9 @@ final class GameDirector {
             buttons.freeze = !awaitingDoorSeal
             buttons.cut = !awaitingDoorSeal
             buttons.jump = true
+        case .metalRoom:
+            buttons.jump = world.inMetalRoom
+            buttons.crouch = world.inMetalRoom
         default:
             break
         }
@@ -499,52 +550,165 @@ final class GameDirector {
     private func updateMetalRoom(dt: Float) {
         switch roomPhase {
         case .goToHole:
-            setHUD(L10n.tr("hud.find_hole"))
-            if dist(world.holeCenter) < holeRadius {
-                triggerFall()
+            if world.holeCodeUnlocked {
+                setHUD(L10n.tr("hud.train_hole"))
+                rideTrainIfNeeded(dt: dt)
+                if dist(world.holeCenter) < holeRadius {
+                    triggerFall()
+                }
+            } else {
+                setHUD(L10n.tr("hud.hole_code", holeCodeProgress.count, holeCode.count))
             }
 
         case .rockCutscene:
             break
 
-        case .run16km:
-            let leftKm = max(0, world.run16km - world.player.position.x) / 1000
+        case .chase, .run16km, .run8km, .doorBreaking:
             let grace = catchGrace > 0 ? L10n.tr("hud.head_start", catchGrace) : ""
-            setHUD(L10n.tr("hud.run2km", leftKm, grace))
-            // Reached the metal door at the end of the first hall.
-            if world.player.position.x >= world.run16km - 6 {
-                guard !doorBreakStarted else { break }
-                doorBreakStarted = true
-                roomPhase = .doorBreaking
-                catchGrace = 99 // safe while he smashes the door
-                playDoorBreakCutsceneThenSmash()
+            setHUD(L10n.tr("hud.chase", grace))
+            if !hangDone && world.player.position.x >= world.hangBarAt - 1.2 {
+                beginHang()
             }
 
-        case .doorBreaking:
-            setHUD(L10n.tr("hud.door_break"))
+        case .hanging:
+            setHUD(L10n.tr("hud.hang"))
 
-        case .run8km:
-            let leftKm = max(0, world.run8km - world.player.position.z) / 1000
-            let grace = catchGrace > 0 ? L10n.tr("hud.head_start", catchGrace) : ""
-            setHUD(L10n.tr("hud.turned_left", leftKm, grace))
-            if world.player.position.z >= world.run8km - 5 {
-                roomPhase = .closeGate
-                onMessage?(L10n.tr("msg.close_gate"))
-                showBeam(at: world.exitDoorPos)
-            }
+        case .mineCart:
+            setHUD(L10n.tr("hud.minecart"))
+            rideMineCart(dt: dt)
 
         case .closeGate:
-            setHUD(L10n.tr("hud.close_gate"))
-            if dist(world.exitDoorPos) < 4.5 && !world.gateClosed {
-                onMessage?(L10n.tr("msg.slammed_gate"))
-                var p = world.player.position
-                p.z = max(p.z, world.run8km + 2)
-                world.player.position = p
-                world.closeMetalGate { [weak self] in
-                    self?.escapeMetalRoom()
-                }
-            }
+            setHUD(L10n.tr("hud.sealed_door"))
         }
+    }
+
+    private func rideTrainIfNeeded(dt: Float) {
+        let train = world.littleTrainNode
+        guard !train.isHidden else { return }
+        var pos = train.simdPosition
+        let target = world.holeCenter
+        var dir = SIMD3<Float>(target.x - pos.x, 0, target.z - pos.z)
+        let d = simd_length(dir)
+        if d > 0.4 {
+            dir /= d
+            pos += dir * 6 * dt
+            train.simdPosition = pos
+        }
+        if dist(SIMD3<Float>(pos.x, 0, pos.z)) < 3.2 {
+            var p = world.player.position
+            p.x = pos.x
+            p.z = pos.z
+            world.player.position = p
+        }
+    }
+
+    private func beginHang() {
+        hangDone = true
+        roomPhase = .hanging
+        catchGrace = 8
+        onMessage?(L10n.tr("msg.hang_bar"))
+        var p = world.player.position
+        p.x = world.hangBarAt
+        p.y = world.roomY + 1.4
+        world.player.position = p
+        takeDamage()
+        dropHangRocks()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            guard let self, self.objective == .metalRoom else { return }
+            var drop = self.world.player.position
+            drop.x = self.world.cartStart
+            drop.y = self.world.roomY
+            self.world.player.place(at: drop, yaw: -Float.pi / 2)
+            self.world.mineCartNode.position = SCNVector3(self.world.cartStart, 0, 0)
+            self.roomPhase = .mineCart
+            self.cartTimer = 0
+            self.onMessage?(L10n.tr("msg.minecart"))
+        }
+    }
+
+    private func dropHangRocks() {
+        for i in 0..<5 {
+            let rock = Props.fallingRock()
+            rock.position = SCNVector3(world.hangBarAt + Float(i) * 0.12 - 0.24,
+                                       world.roomY + 4.2,
+                                       Float(i % 2) * 0.2 - 0.1)
+            world.scene.rootNode.addChildNode(rock)
+            rock.runAction(SCNAction.sequence([
+                SCNAction.moveBy(x: 0, y: -2.4, z: 0, duration: 0.45),
+                SCNAction.fadeOut(duration: 0.2),
+                SCNAction.removeFromParentNode()
+            ]))
+        }
+    }
+
+    private func redChaseTarget() -> SIMD3<Float> {
+        let player = world.player.position
+        guard world.inMetalRoom else { return player }
+        let red = world.godRed.node.simdPosition
+        let y = world.roomY
+        // Straight hall after the fork is sealed, so Red follows the right path.
+        if player.x > world.forkAt + 3 && red.x < world.forkAt + 19 {
+            if red.z < -1.2 {
+                return SIMD3<Float>(world.forkAt, y, 0)
+            }
+            if red.z < 11 {
+                return SIMD3<Float>(world.forkAt, y, 12)
+            }
+            if red.x < world.forkAt + 19 {
+                return SIMD3<Float>(world.forkAt + 20, y, 14)
+            }
+            return SIMD3<Float>(world.forkAt + 20, y, 0)
+        }
+        return player
+    }
+
+    private func chaseWithCollision(_ monster: Chaser, toward target: SIMD3<Float>,
+                                    speed: Float, dt: Float, keepY: Float) {
+        var pos = monster.node.simdPosition
+        var dir = target - pos
+        dir.y = 0
+        let dist = simd_length(dir)
+        guard dist > 0.001 else {
+            monster.setRunning(false)
+            return
+        }
+        dir /= dist
+        let step = dir * speed * dt
+        if !world.isBlocked(x: pos.x + step.x, z: pos.z) { pos.x += step.x }
+        if !world.isBlocked(x: pos.x, z: pos.z + step.z) { pos.z += step.z }
+        pos.y = keepY
+        monster.node.simdPosition = pos
+        monster.node.eulerAngles = SCNVector3(0, atan2(dir.x, dir.z), 0)
+        monster.setRunning(true)
+    }
+
+    private func rideMineCart(dt: Float) {
+        cartTimer += dt
+        let speed: Float = 10
+        var x = world.cartStart + cartTimer * speed
+        if x >= world.cartEnd {
+            x = world.cartEnd
+            world.mineCartNode.position = SCNVector3(x, 0, 0)
+            var p = world.player.position
+            p.x = x
+            p.z = 0
+            p.y = world.roomY
+            world.player.position = p
+            roomPhase = .closeGate
+            catchGrace = 99
+            redChasing = false
+            world.godRed.park()
+            world.closeChaseDoor { [weak self] in
+                self?.onMessage?(L10n.tr("msg.door_holds"))
+                self?.escapeMetalRoom()
+            }
+            return
+        }
+        world.mineCartNode.position = SCNVector3(x, 0, 0)
+        var p = world.player.position
+        p.x = x
+        p.z = 0
+        world.player.position = p
     }
 
     private func playDoorBreakCutsceneThenSmash() {
@@ -624,6 +788,10 @@ final class GameDirector {
             showBeam(at: world.houseEscapePos)
             setHUD(L10n.tr("hud.levers_done"))
             if world.nearHouseEscape(pos) {
+                if !world.giantLightsOff {
+                    onMessage?(L10n.tr("msg.lights_on"))
+                    return
+                }
                 sonChasing = false
                 world.sonnelves.park()
                 world.showGiantHouse(false)
@@ -673,15 +841,17 @@ final class GameDirector {
             self.doorBreakStarted = false
             self.world.player.fallIntoHole(at: self.world.metalRoomSpawn, faceYaw: -Float.pi / 2) {
                 self.falling = false
-                self.roomPhase = .run16km
-                // GOD RED climbs out of the hole behind you.
+                self.roomPhase = .chase
+                self.hangDone = false
+                self.health = 3
                 self.world.godRed.spawn(at: self.world.redHoleSpawn)
                 self.redChasing = true
                 self.catchGrace = 10.0
                 self.onMessage?(L10n.tr("msg.red_hole"))
                 self.onObjective?(L10n.tr("obj3.run"))
                 self.showBeam(at: self.world.breakDoorPos)
-                self.setHUD(L10n.tr("hud.run2km_start"))
+                self.setActionButtons()
+                self.setHUD(L10n.tr("hud.chase_start"))
             }
         }
     }
@@ -699,8 +869,12 @@ final class GameDirector {
 
     private func updateInteractHint() {
         var hint: String?
-        if objective == .metalRoom && roomPhase == .run8km {
-            hint = L10n.tr("hint.left_forward")
+        if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked {
+            hint = L10n.tr("hint.hole_code")
+        } else if world.secretHouseInside && !world.flashlightTaken {
+            hint = L10n.tr("hint.flashlight")
+        } else if objective == .giantHouse && !world.giantLightsOff {
+            hint = L10n.tr("hint.lights")
         } else if redChasing && catchGrace <= 0 && !world.player.isHiding {
             hint = L10n.tr("hint.hold_run")
         } else if catchGrace > 0 && redChasing {
@@ -741,6 +915,18 @@ final class GameDirector {
     }
 
     func tryInteract() {
+        if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked {
+            pressHolePad()
+            return
+        }
+        if world.tryTakeFlashlight(at: world.player.position) {
+            onMessage?(L10n.tr("msg.flashlight"))
+            return
+        }
+        if objective == .giantHouse && world.tryToggleNearestLight(at: world.player.position) {
+            onMessage?(world.giantLightsOff ? L10n.tr("msg.lights_off") : L10n.tr("msg.light_toggled"))
+            return
+        }
         guard objective == .escapeVillage || objective == .giantHouse else { return }
         if world.player.isHiding {
             world.player.setHidden(false)
@@ -756,9 +942,31 @@ final class GameDirector {
     }
 
     func canTapInteract() -> Bool {
-        (objective == .escapeVillage || objective == .giantHouse) &&
+        if objective == .metalRoom && roomPhase == .goToHole &&
+            world.nearestHolePad(to: world.player.position) != nil {
+            return true
+        }
+        if world.secretHouseInside && !world.flashlightTaken { return true }
+        if objective == .giantHouse { return true }
+        return (objective == .escapeVillage || objective == .giantHouse) &&
         (world.player.isHiding ||
          world.nearestLocker(to: world.player.position, within: lockerRadius) != nil)
+    }
+
+    private func pressHolePad() {
+        guard let color = world.nearestHolePad(to: world.player.position) else { return }
+        let next = holeCode[holeCodeProgress.count]
+        if color == next {
+            holeCodeProgress.append(color)
+            onMessage?(L10n.tr("msg.code_ok", color))
+            if holeCodeProgress.count == holeCode.count {
+                world.unlockHoleWithTrain()
+                onMessage?(L10n.tr("msg.train"))
+            }
+        } else {
+            holeCodeProgress.removeAll()
+            onMessage?(L10n.tr("msg.code_bad"))
+        }
     }
 
     // MARK: Enter / restore
@@ -830,7 +1038,7 @@ final class GameDirector {
             doorBreakStarted = false
             onObjective?(L10n.tr("obj3"))
             showBeam(at: world.holeCenter)
-            setHUD(L10n.tr("hud.find_hole"))
+            setHUD(L10n.tr("hud.hole_code", 0, 4))
 
         case .giantHouse:
             onObjective?(L10n.tr("obj4"))
@@ -1006,6 +1214,8 @@ final class GameDirector {
 
         case .metalRoom:
             roomPhase = .goToHole
+            hangDone = false
+            health = 3
             world.respawnPlayer()
             showBeam(at: world.holeCenter)
 
@@ -1073,6 +1283,10 @@ final class GameDirector {
         sonCeilingPlayed = false
         catchGrace = 0
         roomPhase = .goToHole
+        holeCodeProgress.removeAll()
+        health = 3
+        hangDone = false
+        world.resetHoleCode()
         redChasing = false
         sonChasing = false
         glytcherChasing = false
@@ -1150,8 +1364,55 @@ final class GameDirector {
             world.glytcher.spawn(at: world.bossArenaOrigin)
             lookAt(world.glytcher.node.simdPosition, pitch: -0.04)
 
+        case .metalRoom:
+            lookAt(world.holeCenter, pitch: -0.2)
+
         default:
             world.player.setLook(yaw: world.player.yaw, pitch: -0.16)
+        }
+    }
+
+    func prepareFeatureScreenshot(_ name: String) {
+        catchGrace = 999
+        redChasing = false
+        sonChasing = false
+        glytcherChasing = false
+        switch name {
+        case "house":
+            if let house = world.housePositions.first(where: { abs($0.x - 28) > 1 || abs($0.z - 28) > 1 }) {
+                world.player.place(at: SIMD3<Float>(house.x, 0, house.z), yaw: 0)
+                lookAt(SIMD3<Float>(house.x + 1.35, 1.35, house.z), pitch: -0.05)
+            }
+        case "secret":
+            let wall = SIMD3<Float>(world.secretHousePos.x - world.secretHouseHalf - 5.4, 0, world.secretHousePos.z)
+            world.player.place(at: wall, yaw: -Float.pi / 2)
+            lookAt(SIMD3<Float>(world.secretHousePos.x - world.secretHouseHalf, 1.7, world.secretHousePos.z), pitch: -0.02)
+        case "inside":
+            world.enterSecretHouse()
+            lookAt(world.secretHousePos + SIMD3<Float>(0.4, 1.6, -0.4), pitch: -0.08)
+        case "hole":
+            world.player.place(at: SIMD3<Float>(0, 0, 8), yaw: Float.pi)
+            lookAt(world.holeCenter, pitch: -0.22)
+        case "chase":
+            world.enterMetalRoom()
+            roomPhase = .chase
+            world.player.place(at: SIMD3<Float>(world.lavaAt - 8, world.roomY, 0), yaw: -Float.pi / 2)
+            world.godRed.spawn(at: SIMD3<Float>(world.lavaAt - 18, world.roomY, 0))
+            lookAt(SIMD3<Float>(world.lavaAt, world.roomY + 0.2, 0), pitch: -0.18)
+            setActionButtons()
+            onObjective?(L10n.tr("obj3.run"))
+            onHUD?(L10n.tr("hud.chase_start"))
+        case "red":
+            world.godRed.spawn(at: SIMD3<Float>(world.spawn.x, 0, world.spawn.z - 6))
+            lookAt(world.godRed.node.simdPosition, pitch: -0.02)
+        case "son":
+            world.sonnelves.spawn(at: SIMD3<Float>(world.spawn.x, 0, world.spawn.z - 6))
+            lookAt(world.sonnelves.node.simdPosition, pitch: -0.02)
+        case "corpse":
+            world.player.place(at: SIMD3<Float>(6, 0, 64), yaw: Float.pi)
+            lookAt(SIMD3<Float>(6, 0.4, 60), pitch: -0.35)
+        default:
+            break
         }
     }
 

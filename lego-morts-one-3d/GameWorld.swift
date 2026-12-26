@@ -36,7 +36,7 @@ final class GameWorld {
 
     let goalBeam = Props.goalBeam(color: UIColor(red: 1.0, green: 0.9, blue: 0.3, alpha: 1))
 
-    private var houseRects: [(cx: Float, cz: Float, half: Float)] = []
+    private var houseRects: [(cx: Float, cz: Float, halfW: Float, halfL: Float, yaw: Float)] = []
     private let bound: Float = 90
 
     // Key locations (surface)
@@ -54,19 +54,27 @@ final class GameWorld {
     let finalPortableLeverSpots = [SIMD3<Float>(-30, 0, 55),
                                    SIMD3<Float>(25, 0, 60)]
 
-    // Metal room: Red from the hole → run 2 km → metal door → turn left → short final hall → gate.
+    // GOD RED chase hall (meters): lava, fork, crouch, hanging bar, mine cart, sealed door.
     let roomY: Float = -14
-    let run16km: Float = 2_000   // first hall (2 km)
-    let run8km: Float = 400      // short left hall after the door (easy to finish)
     let hallwayWidth: Float = 5
+    let lavaAt: Float = 38          // 30 m from spawn
+    let forkAt: Float = 48          // +10 m
+    let afterFork: Float = 78       // +30 m
+    let crouchAt: Float = 88        // +10 m crouch
+    let hangBarAt: Float = 96
+    let cartStart: Float = 104
+    let cartCrouchAt: Float = 154   // 50 m in the cart
+    let cartEnd: Float = 184        // +30 m, crouch under bar
+    let chaseDoorAt: Float = 190
+    var run16km: Float { chaseDoorAt }
+    var run8km: Float { 0 }
     var metalRoomSpawn: SIMD3<Float> { SIMD3<Float>(8, roomY, 0) }
-    /// Hole entrance behind you — where GOD RED climbs out.
     var redHoleSpawn: SIMD3<Float> { SIMD3<Float>(1.5, roomY, 0) }
-    /// Metal door at the end of the first 16 km.
-    var breakDoorPos: SIMD3<Float> { SIMD3<Float>(run16km, roomY, 0) }
-    var turnJunction: SIMD3<Float> { SIMD3<Float>(run16km, roomY, 0) }
-    var exitDoorPos: SIMD3<Float> { SIMD3<Float>(run16km, roomY, run8km) } // metal gate after 8 km
-    var postGateRunPos: SIMD3<Float> { SIMD3<Float>(run16km, roomY, run8km + 8) }
+    var breakDoorPos: SIMD3<Float> { SIMD3<Float>(chaseDoorAt, roomY, 0) }
+    var turnJunction: SIMD3<Float> { breakDoorPos }
+    var exitDoorPos: SIMD3<Float> { breakDoorPos }
+    var postGateRunPos: SIMD3<Float> { SIMD3<Float>(chaseDoorAt + 4, roomY, 0) }
+    var lavaGap: (x: Float, half: Float) { (lavaAt, 1.6) }
 
     // Little metal room + giant house (1000 long × 1000 high)
     let bigSquareCenter = SIMD3<Float>(0, 0, -40)
@@ -97,6 +105,21 @@ final class GameWorld {
     private(set) var elevatorOpen = false
     private(set) var inMetalRoom = false
     private(set) var roadsBuilt = false
+    private(set) var holeCodeUnlocked = false
+    private(set) var flashlightTaken = false
+    private(set) var secretHouseInside = false
+    private(set) var giantLightsOff = false
+    var secretHousePos = SIMD3<Float>(28, 0, 28)
+    var secretHouseHalf: Float = 3.4
+    var flashlightNode = SCNNode()
+    var littleTrainNode = SCNNode()
+    var mineCartNode = SCNNode()
+    var holePads: [(name: String, node: SCNNode, colorKey: String)] = []
+    var houseLightSwitches: [SCNNode] = []
+    var houseLights: [SCNNode] = []
+    private var chaseCrouchZones: [(x: Float, half: Float)] = []
+    private let secretHouseRoot = SCNNode()
+    private let holePadRoot = SCNNode()
 
     // Portable levers (pick up / carry / place)
     private(set) var portableLevers: [SCNNode] = []
@@ -148,8 +171,11 @@ final class GameWorld {
         buildVillage()
         placeStreetLamps()
         placeBlood()
+        placeHouseBloodMarks()
+        buildSecretBlueHouse()
         placeMetals()
         placeHoleAndDoors()
+        placeHoleCodePads()
         buildMetalRoom()
         placeLockers()
         placeLeverCarrySetup()
@@ -244,6 +270,7 @@ final class GameWorld {
         var i = 0
 
         func addHouse(x: Float, z: Float) {
+            if abs(x - secretHousePos.x) < 1 && abs(z - secretHousePos.z) < 1 { return }
             let isDeposit = abs(x - depositHouse.x) < 1 && abs(z - depositHouse.z) < 1
             let house = LegoBuilder.house(
                 bodyColor: bodyColors[i % bodyColors.count],
@@ -252,9 +279,11 @@ final class GameWorld {
             )
             house.position = SCNVector3(x, 0, z)
             // Metal house faces the main street so you see it coming from spawn.
-            house.eulerAngles = SCNVector3(0, isDeposit ? Float.pi : Float.pi / 2 * Float(i % 4), 0)
+            let yaw: Float = isDeposit ? Float.pi : Float.pi / 2 * Float(i % 4)
+            house.eulerAngles = SCNVector3(0, yaw, 0)
+            addInteriorBlood(to: house)
             scene.rootNode.addChildNode(house)
-            houseRects.append((cx: x, cz: z, half: 2.1))
+            houseRects.append((cx: x, cz: z, halfW: 1.6, halfL: 1.5, yaw: yaw))
             housePositions.append(SIMD3<Float>(x, 0, z))
             i += 1
         }
@@ -286,19 +315,48 @@ final class GameWorld {
 
         let corpseSpots = [
             SIMD3<Float>(6, 0, 60), SIMD3<Float>(-60, 0, 6),
-            SIMD3<Float>(60, 0, -6), SIMD3<Float>(-6, 0, -60),
-            SIMD3<Float>(28, 0, 28), SIMD3<Float>(-28, 0, -28)
+            SIMD3<Float>(60, 0, -6), SIMD3<Float>(-6, 0, -60)
         ]
-        let shirts = [
-            UIColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1),
-            UIColor(red: 0.85, green: 0.5, blue: 0.15, alpha: 1),
-            UIColor(red: 0.2, green: 0.6, blue: 0.35, alpha: 1),
-            UIColor(red: 0.6, green: 0.25, blue: 0.6, alpha: 1)
-        ]
-        for (index, spot) in corpseSpots.enumerated() {
-            let person = Person(slot: SCNVector3(spot.x, spot.y, spot.z), shirt: shirts[index % shirts.count])
+        let greenShirt = UIColor(red: 0.18, green: 0.62, blue: 0.28, alpha: 1)
+        let bluePants = UIColor(red: 0.15, green: 0.28, blue: 0.75, alpha: 1)
+        let yellowSkin = UIColor(red: 0.98, green: 0.82, blue: 0.25, alpha: 1)
+        for spot in corpseSpots {
+            let person = Person(slot: SCNVector3(spot.x, spot.y, spot.z),
+                                shirt: greenShirt, pants: bluePants, skin: yellowSkin)
             scene.rootNode.addChildNode(person.node)
             person.die()
+        }
+    }
+
+    private func addInteriorBlood(to house: SCNNode) {
+        let marks: [(Float, Float, Float)] = [
+            (0, 1.45, -1.22),
+            (-1.28, 1.45, 0),
+            (1.28, 1.45, 0.15),
+            (-0.85, 1.3, 1.22)
+        ]
+        let yaws: [Float] = [0, Float.pi / 2, -Float.pi / 2, Float.pi]
+        for (i, spot) in marks.enumerated() {
+            let mark = Props.wallBlood()
+            mark.position = SCNVector3(spot.0, spot.1, spot.2)
+            mark.eulerAngles = SCNVector3(0, yaws[i], 0)
+            house.addChildNode(mark)
+        }
+        let stain = Props.bloodStain(scale: 0.7)
+        stain.position = SCNVector3(0.2, 0.08, -0.15)
+        house.addChildNode(stain)
+    }
+
+    private func placeHouseBloodMarks() {
+        for markOnSecret in 0..<4 {
+            let mark = Props.wallBlood()
+            let yaw = Float(markOnSecret) * Float.pi / 2
+            let dist = secretHouseHalf - 0.28
+            mark.position = SCNVector3(secretHousePos.x + sin(yaw) * dist,
+                                       1.4,
+                                       secretHousePos.z + cos(yaw) * dist)
+            mark.eulerAngles = SCNVector3(0, yaw + Float.pi, 0)
+            scene.rootNode.addChildNode(mark)
         }
     }
 
@@ -404,42 +462,78 @@ final class GameWorld {
             }
         }
 
-        // First leg: 16 km along +X
-        addCorridor(centerX: run16km * 0.5, centerZ: 0, lengthX: run16km + 4, lengthZ: w)
-        // Second leg: 8 km along +Z from the junction
-        addCorridor(centerX: run16km, centerZ: run8km * 0.5, lengthX: w, lengthZ: run8km + 4)
+        chaseCrouchZones = [(crouchAt, 5), (cartCrouchAt + 15, 5)]
 
-        // Blue lights along both halls.
-        for x in stride(from: Float(40), through: run16km, by: 80) {
+        // Main chase hall along +X, with a fork after the lava.
+        addCorridor(centerX: chaseDoorAt * 0.5, centerZ: 0, lengthX: chaseDoorAt + 8, lengthZ: w)
+        // Left dead end
+        addCorridor(centerX: forkAt, centerZ: -8, lengthX: w, lengthZ: 16)
+        // Right good path
+        addCorridor(centerX: forkAt, centerZ: 8, lengthX: w, lengthZ: 16)
+        addCorridor(centerX: forkAt + 10, centerZ: 14, lengthX: 20, lengthZ: w)
+        addCorridor(centerX: forkAt + 20, centerZ: 7, lengthX: w, lengthZ: 14)
+
+        // Straight hall after the fork is sealed — take the right path.
+        let seal = SCNBox(width: 0.45, height: 5, length: CGFloat(w), chamferRadius: 0)
+        let sealMat = SCNMaterial()
+        sealMat.diffuse.contents = dark
+        sealMat.metalness.contents = 0.7
+        seal.materials = [sealMat]
+        let sealNode = SCNNode(geometry: seal)
+        sealNode.position = SCNVector3(forkAt + 3.2, 2.5, 0)
+        metalRoomRoot.addChildNode(sealNode)
+
+        let lava = Props.lavaPool(width: 3.4, length: w - 0.4)
+        lava.position = SCNVector3(lavaAt, 0.14, 0)
+        metalRoomRoot.addChildNode(lava)
+
+        let hang = Props.woodenBar()
+        hang.position = SCNVector3(hangBarAt, 3.4, 0)
+        metalRoomRoot.addChildNode(hang)
+
+        let cartBar = Props.woodenBar()
+        cartBar.position = SCNVector3(cartCrouchAt + 15, 2.15, 0)
+        metalRoomRoot.addChildNode(cartBar)
+
+        mineCartNode = Props.mineCart()
+        mineCartNode.position = SCNVector3(cartStart, 0, 0)
+        metalRoomRoot.addChildNode(mineCartNode)
+
+        for x in stride(from: Float(12), through: chaseDoorAt, by: 16) {
             addBlueLight(at: SCNVector3(x, 4.4, 0))
         }
-        for z in stride(from: Float(40), through: run8km, by: 80) {
-            addBlueLight(at: SCNVector3(run16km, 4.4, z))
-        }
-        // Lights near the start / hole so you can see Red climb out.
-        addBlueLight(at: SCNVector3(5, 4.4, 0))
-        addBlueLight(at: SCNVector3(20, 4.4, 0))
 
-        // Breakable metal door at the END of the first 16 km.
         let breakable = Props.metalDoor()
         metalDoorRoot = breakable.root
         metalDoorPanel = breakable.doorPanel
-        metalDoorRoot.position = SCNVector3(run16km, 0, 0)
+        metalDoorRoot.position = SCNVector3(chaseDoorAt, 0, 0)
         metalDoorRoot.eulerAngles = SCNVector3(0, -Float.pi / 2, 0)
-        metalDoorPanel.position = SCNVector3(0, 2.4, 0) // closed until Red breaks it
+        metalDoorPanel.position = SCNVector3(3.6, 2.4, 0) // open until you reach it
         metalRoomRoot.addChildNode(metalDoorRoot)
-        metalDoorClosed = true
+        metalDoorClosed = false
         metalDoorBroken = false
 
-        // Gate at the end of the second 8 km leg
-        let exit = Props.metalDoor()
-        exitMetalDoorRoot = exit.root
-        exitMetalDoorPanel = exit.doorPanel
-        exitMetalDoorRoot.position = SCNVector3(run16km, 0, run8km)
-        exitMetalDoorRoot.eulerAngles = SCNVector3(0, 0, 0)
-        exitMetalDoorPanel.position = SCNVector3(3.6, 2.4, 0)
-        metalRoomRoot.addChildNode(exitMetalDoorRoot)
+        exitMetalDoorRoot = metalDoorRoot
+        exitMetalDoorPanel = metalDoorPanel
         gateClosed = false
+    }
+
+    func inChaseLava(_ point: SIMD3<Float>) -> Bool {
+        abs(point.x - lavaAt) < 1.7 && abs(point.z) < hallwayWidth * 0.5
+    }
+
+    func inChaseCrouchZone(_ point: SIMD3<Float>) -> Bool {
+        for zone in chaseCrouchZones {
+            if abs(point.x - zone.x) < zone.half { return true }
+        }
+        return false
+    }
+
+    func closeChaseDoor(completion: (() -> Void)? = nil) {
+        metalDoorClosed = true
+        metalDoorPanel.runAction(SCNAction.move(to: SCNVector3(0, 2.4, 0), duration: 0.35)) {
+            DispatchQueue.main.async { completion?() }
+        }
     }
 
     private func addBlueLight(at pos: SCNVector3) {
@@ -544,13 +638,14 @@ final class GameWorld {
     }
 
     func resetMetalDoor() {
-        metalDoorClosed = true
+        metalDoorClosed = false
         metalDoorBroken = false
         metalDoorPanel.isHidden = false
         metalDoorPanel.removeAllActions()
-        metalDoorPanel.position = SCNVector3(0, 2.4, 0)
+        metalDoorPanel.position = SCNVector3(3.6, 2.4, 0)
         metalDoorPanel.eulerAngles = SCNVector3Zero
         resetMetalGate()
+        mineCartNode.position = SCNVector3(cartStart, 0, 0)
     }
 
     func showChoiceDoors(_ show: Bool) {
@@ -767,13 +862,205 @@ final class GameWorld {
         SIMD3<Float>(depositHouse.x, 0, depositHouse.z + 2.0)
     }
 
+    // MARK: Secret blue house, hole code, flashlight
+
+    private func buildSecretBlueHouse() {
+        secretHouseRoot.simdPosition = secretHousePos
+        scene.rootNode.addChildNode(secretHouseRoot)
+
+        let blue = UIColor(red: 0.12, green: 0.22, blue: 0.55, alpha: 1)
+        let wallH: Float = 3.8
+        let half = secretHouseHalf
+
+        let floor = SCNBox(width: CGFloat(half * 2), height: 0.12, length: CGFloat(half * 2), chamferRadius: 0)
+        let floorMat = SCNMaterial()
+        floorMat.diffuse.contents = UIColor(white: 0.16, alpha: 1)
+        floor.materials = [floorMat]
+        let floorNode = SCNNode(geometry: floor)
+        floorNode.position = SCNVector3(0, 0.06, 0)
+        secretHouseRoot.addChildNode(floorNode)
+
+        func wall(x: Float, z: Float, w: Float, l: Float) {
+            let box = SCNBox(width: CGFloat(w), height: CGFloat(wallH), length: CGFloat(l), chamferRadius: 0)
+            let mat = SCNMaterial()
+            mat.diffuse.contents = blue
+            box.materials = [mat]
+            let n = SCNNode(geometry: box)
+            n.position = SCNVector3(x, wallH * 0.5, z)
+            secretHouseRoot.addChildNode(n)
+        }
+        wall(x: 0, z: -half, w: half * 2, l: 0.25)
+        wall(x: 0, z: half, w: half * 2, l: 0.25)
+        wall(x: half, z: 0, w: 0.25, l: half * 2)
+        wall(x: -half, z: 0, w: 0.25, l: half * 2)
+
+        let roof = SCNNode(geometry: SCNPyramid(width: CGFloat(half * 2 + 0.4), height: 1.6, length: CGFloat(half * 2 + 0.4)))
+        let roofMat = SCNMaterial()
+        roofMat.diffuse.contents = UIColor(red: 0.08, green: 0.1, blue: 0.18, alpha: 1)
+        roof.geometry?.materials = [roofMat]
+        roof.position = SCNVector3(0, wallH + 0.8, 0)
+        secretHouseRoot.addChildNode(roof)
+
+        let warning = Props.wallText(L10n.tr("wall.dont_enter"))
+        warning.position = SCNVector3(-half - 0.14, 1.7, 0)
+        warning.eulerAngles = SCNVector3(0, -Float.pi / 2, 0)
+        secretHouseRoot.addChildNode(warning)
+
+        let made = Props.chainedSkeleton()
+        made.root.position = SCNVector3(0.4, 0, -0.4)
+        secretHouseRoot.addChildNode(made.root)
+        flashlightNode = made.flashlight
+
+        let circle = Props.bloodCircle(radius: 1.5)
+        circle.position = SCNVector3(0.2, 0.04, 0.3)
+        secretHouseRoot.addChildNode(circle)
+
+        let dim = SCNNode()
+        dim.light = SCNLight()
+        dim.light?.type = .omni
+        dim.light?.intensity = 420
+        dim.light?.color = UIColor(red: 0.4, green: 0.1, blue: 0.1, alpha: 1)
+        dim.position = SCNVector3(0, 2.4, 0)
+        secretHouseRoot.addChildNode(dim)
+    }
+
+    func nearSecretWall(_ point: SIMD3<Float>) -> Bool {
+        let wallX = secretHousePos.x - secretHouseHalf
+        return abs(point.x - wallX) < 0.85 && abs(point.z - secretHousePos.z) < 1.6
+    }
+
+    func isInsideSecretHouse(_ point: SIMD3<Float>) -> Bool {
+        secretHouseInside &&
+        abs(point.x - secretHousePos.x) < secretHouseHalf + 0.2 &&
+        abs(point.z - secretHousePos.z) < secretHouseHalf + 0.2
+    }
+
+    private func secretHouseBlocks(x: Float, z: Float) -> Bool {
+        let half = secretHouseHalf - 0.35
+        return abs(x - secretHousePos.x) > half || abs(z - secretHousePos.z) > half
+    }
+
+    func enterSecretHouse() {
+        secretHouseInside = true
+        // Face the wall you just passed through.
+        player.place(at: SIMD3<Float>(secretHousePos.x - secretHouseHalf + 1.1, 0, secretHousePos.z),
+                     yaw: Float.pi / 2)
+    }
+
+    func leaveSecretHouse() {
+        secretHouseInside = false
+        player.place(at: SIMD3<Float>(secretHousePos.x - secretHouseHalf - 1.3, 0, secretHousePos.z),
+                     yaw: Float.pi / 2)
+    }
+
+    func leaveSecretHouseIfNeeded() {
+        if secretHouseInside && !isInsideSecretHouse(player.position) {
+            secretHouseInside = false
+        }
+    }
+
+    func tryTakeFlashlight(at point: SIMD3<Float>) -> Bool {
+        guard secretHouseInside, !flashlightTaken else { return false }
+        let worldPos = flashlightNode.presentation.worldPosition
+        if simd_length(SIMD2<Float>(point.x - worldPos.x, point.z - worldPos.z)) < 1.8 {
+            flashlightTaken = true
+            flashlightNode.isHidden = true
+            player.boostFlashlight()
+            return true
+        }
+        return false
+    }
+
+    private func placeHoleCodePads() {
+        scene.rootNode.addChildNode(holePadRoot)
+        let colors: [(String, UIColor)] = [
+            ("red", UIColor(red: 0.85, green: 0.1, blue: 0.1, alpha: 1)),
+            ("orange", UIColor(red: 1.0, green: 0.5, blue: 0.1, alpha: 1)),
+            ("yellow", UIColor(red: 0.95, green: 0.85, blue: 0.15, alpha: 1)),
+            ("green", UIColor(red: 0.15, green: 0.7, blue: 0.25, alpha: 1)),
+            ("blue", UIColor(red: 0.15, green: 0.35, blue: 0.9, alpha: 1)),
+            ("violet", UIColor(red: 0.55, green: 0.2, blue: 0.8, alpha: 1)),
+            ("black", UIColor(white: 0.08, alpha: 1)),
+            ("grey", UIColor(white: 0.5, alpha: 1)),
+            ("brown", UIColor(red: 0.45, green: 0.28, blue: 0.12, alpha: 1))
+        ]
+        holePads.removeAll()
+        for (i, item) in colors.enumerated() {
+            let pad = Props.colorPad(color: item.1, name: "pad-\(item.0)")
+            let angle = Float(i) / Float(colors.count) * Float.pi * 2
+            pad.position = SCNVector3(holeCenter.x + cos(angle) * 5.2, 0.12, holeCenter.z + sin(angle) * 5.2)
+            holePadRoot.addChildNode(pad)
+            holePads.append((item.0, pad, item.0))
+        }
+        littleTrainNode = Props.littleTrain()
+        littleTrainNode.position = SCNVector3(holeCenter.x + 8, 0, holeCenter.z + 6)
+        littleTrainNode.isHidden = true
+        scene.rootNode.addChildNode(littleTrainNode)
+    }
+
+    func nearestHolePad(to point: SIMD3<Float>) -> String? {
+        var best: String?
+        var bestD: Float = 1.5
+        for pad in holePads {
+            let p = pad.node.presentation.worldPosition
+            let d = simd_length(SIMD2<Float>(point.x - p.x, point.z - p.z))
+            if d < bestD {
+                bestD = d
+                best = pad.colorKey
+            }
+        }
+        return best
+    }
+
+    func unlockHoleWithTrain() {
+        holeCodeUnlocked = true
+        littleTrainNode.isHidden = false
+    }
+
+    func resetHoleCode() {
+        holeCodeUnlocked = false
+        littleTrainNode.isHidden = true
+        littleTrainNode.position = SCNVector3(holeCenter.x + 8, 0, holeCenter.z + 6)
+        flashlightTaken = false
+        flashlightNode.isHidden = false
+        secretHouseInside = false
+        player.resetFlashlight()
+    }
+
     // MARK: Collision
 
     private func blockedByHouse(x: Float, z: Float, margin: Float) -> Bool {
         for rect in houseRects {
-            if abs(x - rect.cx) < rect.half + margin && abs(z - rect.cz) < rect.half + margin {
+            let reach = max(rect.halfW, rect.halfL) + margin
+            if abs(x - rect.cx) < reach && abs(z - rect.cz) < reach {
                 return true
             }
+        }
+        if abs(x - secretHousePos.x) < secretHouseHalf + margin &&
+            abs(z - secretHousePos.z) < secretHouseHalf + margin {
+            return true
+        }
+        return false
+    }
+
+    private func localHousePoint(x: Float, z: Float,
+                                 rect: (cx: Float, cz: Float, halfW: Float, halfL: Float, yaw: Float)) -> (Float, Float) {
+        let dx = x - rect.cx
+        let dz = z - rect.cz
+        let c = cos(rect.yaw)
+        let s = sin(rect.yaw)
+        return (dx * c - dz * s, dx * s + dz * c)
+    }
+
+    /// Hollow houses: walls block, the door and interior stay open.
+    private func houseWallBlocks(x: Float, z: Float) -> Bool {
+        for rect in houseRects {
+            let (lx, lz) = localHousePoint(x: x, z: z, rect: rect)
+            let inOuter = abs(lx) <= rect.halfW + 0.12 && abs(lz) <= rect.halfL + 0.12
+            guard inOuter else { continue }
+            let inDoor = abs(lx) < 0.52 && lz > rect.halfL - 0.45 && lz < rect.halfL + 0.7
+            let inRoom = abs(lx) < rect.halfW - 0.22 && abs(lz) < rect.halfL - 0.22
+            if !(inDoor || inRoom) { return true }
         }
         return false
     }
@@ -786,17 +1073,29 @@ final class GameWorld {
     func isBlocked(x: Float, z: Float) -> Bool {
         if inMetalRoom {
             let half = hallwayWidth * 0.5 - 0.4
-            let inFirst = x >= 0.2 && x <= run16km + half && abs(z) <= half
-            let inSecond = abs(x - run16km) <= half && z >= -half && z <= run8km + 4
-            if !(inFirst || inSecond) { return true }
-            if metalDoorClosed && !metalDoorBroken {
-                if abs(x - run16km) < 1.0 && abs(z) < half + 0.2 { return true }
-            }
-            if gateClosed {
-                // Seal behind the gate on the approach side.
-                if abs(x - run16km) < half && z > run8km - 1.2 && z < run8km { return true }
+            let inMain = x >= 0.2 && x <= chaseDoorAt + 3 && abs(z) <= half
+            let inLeftDead = abs(x - forkAt) <= half && z <= -half && z >= -15
+            let inRight = abs(x - forkAt) <= half && z >= half && z <= 15
+            let inRightRun = x >= forkAt - half && x <= forkAt + 20 && abs(z - 14) <= half
+            let inRightBack = abs(x - (forkAt + 20)) <= half && z >= -half && z <= 14 + half
+            if !(inMain || inLeftDead || inRight || inRightRun || inRightBack) { return true }
+            // After the fork the straight hall is a wall — the right path is the way through.
+            if x > forkAt + 2.6 && x < forkAt + 18.5 && abs(z) <= half { return true }
+            if metalDoorClosed {
+                if abs(x - chaseDoorAt) < 1.0 && abs(z) < half + 0.2 { return true }
             }
             return false
+        }
+
+        if secretHouseInside {
+            return secretHouseBlocks(x: x, z: z)
+        }
+        if nearSecretWall(SIMD3<Float>(x, 0, z)) {
+            return false
+        }
+        if abs(x - secretHousePos.x) < secretHouseHalf &&
+            abs(z - secretHousePos.z) < secretHouseHalf {
+            return true
         }
 
         if endAreaActive == .zigzag {
@@ -858,7 +1157,11 @@ final class GameWorld {
             if abs(x - e.x) < 1.2 && abs(z - e.z) < 1.5 { return true }
         }
         if nearDepositHouse(SIMD3<Float>(x, 0, z)) { return false }
-        return blockedByHouse(x: x, z: z, margin: 0.7)
+        if abs(x - secretHousePos.x) < secretHouseHalf + 0.4 &&
+            abs(z - secretHousePos.z) < secretHouseHalf + 0.4 {
+            return false
+        }
+        return houseWallBlocks(x: x, z: z)
     }
 
     /// Deadly pit under the player? (disabled while monsters are hunting / forced off)
@@ -1051,9 +1354,55 @@ final class GameWorld {
             houseLockers.append(locker)
         }
 
+        // House lights + switches. Escape needs every light turned off.
+        houseLights.removeAll()
+        houseLightSwitches.removeAll()
+        let lightSpots: [SIMD3<Float>] = [
+            SIMD3(0, 6, 0), SIMD3(-80, 6, -120), SIMD3(200, 6, 100), SIMD3(-220, 6, 180)
+        ]
+        for (i, spot) in lightSpots.enumerated() {
+            let lamp = SCNNode()
+            lamp.light = SCNLight()
+            lamp.light?.type = .omni
+            lamp.light?.color = UIColor(red: 1.0, green: 0.92, blue: 0.7, alpha: 1)
+            lamp.light?.intensity = 900
+            lamp.light?.attenuationEndDistance = 80
+            lamp.position = SCNVector3(spot.x, spot.y, spot.z)
+            lamp.name = "houseLight\(i)"
+            root.addChildNode(lamp)
+            houseLights.append(lamp)
+
+            let sw = LegoBuilder.brick(width: 0.35, height: 0.7, length: 0.18,
+                                       color: UIColor(red: 0.9, green: 0.85, blue: 0.3, alpha: 1),
+                                       emission: UIColor(red: 0.4, green: 0.35, blue: 0.05, alpha: 1))
+            sw.position = SCNVector3(spot.x + 3, 1.2, spot.z + 3)
+            sw.name = "lightSwitch\(i)"
+            root.addChildNode(sw)
+            houseLightSwitches.append(sw)
+        }
+        giantLightsOff = false
+
         root.isHidden = true
         root.name = "giantHouse"
         scene.rootNode.addChildNode(root)
+    }
+
+    func tryToggleNearestLight(at point: SIMD3<Float>) -> Bool {
+        guard giantHouseRoot?.isHidden == false else { return false }
+        for (i, sw) in houseLightSwitches.enumerated() {
+            let p = sw.presentation.worldPosition
+            if simd_length(SIMD2<Float>(point.x - p.x, point.z - p.z)) < 2.4 {
+                let light = houseLights[i]
+                let on = (light.light?.intensity ?? 0) > 1
+                light.light?.intensity = on ? 0 : 900
+                sw.geometry?.firstMaterial?.emission.contents = on
+                    ? UIColor.black
+                    : UIColor(red: 0.4, green: 0.35, blue: 0.05, alpha: 1)
+                giantLightsOff = houseLights.allSatisfy { ($0.light?.intensity ?? 0) < 1 }
+                return true
+            }
+        }
+        return false
     }
 
     private var giantHouseRoot: SCNNode? {
@@ -1067,6 +1416,8 @@ final class GameWorld {
         if show {
             hasKey = false
             lockedDoorOpen = false
+            giantLightsOff = false
+            for light in houseLights { light.light?.intensity = 900 }
             keyNode.isHidden = false
             lockedRoomLever.isHidden = false
             tunnelLever.isHidden = false
@@ -1117,6 +1468,7 @@ final class GameWorld {
     func respawnPlayer() {
         leaveMetalRoom()
         showEndArea(.none)
+        secretHouseInside = false
         player.place(at: spawn, yaw: spawnYaw)
         player.setHidden(false)
     }

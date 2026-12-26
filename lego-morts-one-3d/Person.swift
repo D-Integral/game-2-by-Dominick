@@ -17,15 +17,15 @@ final class Person {
     // Remember each material's original color so a dead person can come back.
     private var originalColors: [SCNMaterial: Any] = [:]
 
-    init(slot: SCNVector3, shirt: UIColor) {
+    init(slot: SCNVector3, shirt: UIColor,
+         pants: UIColor = UIColor(red: 0.15, green: 0.15, blue: 0.22, alpha: 1),
+         skin: UIColor = UIColor(red: 0.98, green: 0.82, blue: 0.25, alpha: 1)) {
         self.slot = slot
         node.position = slot
-        build(shirt: shirt)
+        build(shirt: shirt, pants: pants, skin: skin)
     }
 
-    private func build(shirt: UIColor) {
-        let pants = UIColor(red: 0.15, green: 0.15, blue: 0.22, alpha: 1)
-        let skin = UIColor(red: 0.98, green: 0.82, blue: 0.25, alpha: 1) // classic LEGO yellow
+    private func build(shirt: UIColor, pants: UIColor, skin: UIColor) {
 
         // Legs
         let legs = LegoBuilder.brick(width: 0.75, height: 0.75, length: 0.55, color: pants)
@@ -67,20 +67,10 @@ final class Person {
         }
     }
 
-    /// Killed by a monster: fall over and turn gray.
+    /// Killed: fall over. Keep the clothes and yellow skin visible.
     func die() {
         guard isAlive else { return }
         isAlive = false
-
-        node.enumerateHierarchy { child, _ in
-            child.geometry?.materials.forEach { mat in
-                if originalColors[mat] == nil {
-                    originalColors[mat] = mat.diffuse.contents
-                }
-                mat.diffuse.contents = UIColor(white: 0.3, alpha: 1)
-                mat.emission.contents = UIColor.black
-            }
-        }
 
         let fall = SCNAction.rotateTo(x: .pi / 2,
                                       y: CGFloat(node.eulerAngles.y),

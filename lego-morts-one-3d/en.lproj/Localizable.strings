@@ -14,8 +14,9 @@
 
 /* HUD / controls */
 "hud.controls" = "Left finger: run   •   Right finger: look (works while running)";
-"hud.death" = "YOU DIED\n\nTap to revive\n(same objective)";
+"hud.death" = "It's not your time. Get up";
 "hud.win" = "YOU ESCAPED!\n\nYou sealed GLYTCHER in the cave\nand rode the elevator out.\n\nTap to play again";
+"hud.win_black" = "You escaped.";
 "hud.continue" = "Continue — same objective.";
 "hud.continue_restore" = "Continue — back to your objective.";
 "hud.start_hint" = "Left = run. Right = look. GOD RED chase: look back!";
@@ -34,6 +35,9 @@
 "scare.glytcher" = "GLYTCHER\nCONSUMES YOU\n\nSTATIC AND SCREAMS";
 "scare.hole" = "YOU LOOK UP...\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART";
 "scare.timeout" = "TIME RAN OUT\n\nGOD RED EATS YOUR HEAD\nSONNELVES TAKES YOUR HEART";
+"scare.red_eat" = "GOD RED CUTS YOU\n\nHE EATS YOUR HEAD";
+"scare.son_heart" = "SONNELVES CATCHES YOU\n\nHE TAKES YOUR HEART";
+"scare.glytcher_void" = "GLYTCHER THROWS YOU\nINTO THE VOID";
 
 /* Intro / cutscenes */
 "intro.city.title" = "THE CITY";
@@ -50,7 +54,7 @@
 "cut.falls.title" = "HE FALLS";
 "cut.falls.body" = "GOD RED falls into the hole.\nYou fall after him\ninto the metal hallway.";
 "cut.hole.title" = "FROM THE HOLE";
-"cut.hole.body" = "GOD RED climbs out of the hole behind you.\n2 kilometers to the metal door.\nRUN — you can still look around!";
+"cut.hole.body" = "GOD RED climbs out of the hole behind you.\nJump the lava. Take the right path.\nRUN — you can still look around!";
 "cut.door.title" = "CUTSCENE 3";
 "cut.door.body" = "The metal door!\nGOD RED smashes it.\nTurn LEFT and keep running!";
 "cut.son.title" = "SONNELVES";
@@ -69,8 +73,8 @@
 /* Objectives */
 "obj1" = "OBJECTIVE 1\nCollect 20 metals";
 "obj2" = "OBJECTIVE 2\nBring metal to the METAL house — 35 total";
-"obj3" = "OBJECTIVE 3\nEnter the hole — run 2 km, metal door, turn LEFT";
-"obj3.run" = "OBJECTIVE 3\nGOD RED from the hole — run 2 km, then turn LEFT";
+"obj3" = "OBJECTIVE 3\nEnter the hole code, ride the train, then escape GOD RED";
+"obj3.run" = "OBJECTIVE 3\nGOD RED chase — jump, choose the right path, crouch";
 "obj4" = "OBJECTIVE 4\nGiant house — 3 levers, hide from SONNELVES\nThen escape via the little metal room";
 "obj5" = "OBJECTIVE 5\nEscape the village in 2:30 — or die";
 "obj6" = "OBJECTIVE 6\nHouse chase — SONNELVES speed 18\nLeft/right ×10 — crouch & jump!";
@@ -102,7 +106,7 @@
 "msg.lever_water" = "Underwater lever! (%d/3)";
 "msg.escaped_house_room" = "You escape through the little metal room!";
 "msg.fell_hole" = "You fall into the hole!";
-"msg.red_hole" = "GOD RED comes from the hole — RUN 2 kilometers!";
+"msg.red_hole" = "GOD RED comes from the hole — RUN!";
 "msg.gate_closed" = "Gate closed — little metal room & gigantic house ahead!";
 "msg.close_gate" = "Close the metal gate!";
 "msg.slammed_gate" = "You slam the metal gate!";
@@ -175,3 +179,29 @@
 "save.completed" = "Completed";
 "save.completed_escaped" = "Completed — you escaped";
 "save.unknown" = "Unknown objective";
+
+/* New village / chase / death */
+"hud.hole_code" = "Hole code: %d / %d\nred, green, blue, black";
+"hud.train_hole" = "Ride the little train into the hole";
+"hud.chase" = "RUN — jump lava, right path, crouch%@";
+"hud.chase_start" = "GOD RED is chasing — JUMP the lava!";
+"hud.hang" = "Hanging on the wooden bar...";
+"hud.minecart" = "Mine cart — CROUCH under the wooden bar!";
+"hud.sealed_door" = "The metal door holds. GOD RED cannot break it.";
+"hint.hole_code" = "Tap a color pad: red, green, blue, black";
+"hint.flashlight" = "Tap to take the flashlight";
+"hint.lights" = "Turn off every light before you escape";
+"msg.secret_inside" = "You stepped through the wall.";
+"msg.flashlight" = "Flashlight on — you can see better.";
+"msg.code_ok" = "Code: %@";
+"msg.code_bad" = "Wrong color. Start the code again.";
+"msg.train" = "The little train is coming.";
+"msg.hang_bar" = "You hang on the bar — rocks hit your fingers!";
+"msg.minecart" = "You fell into the mine cart!";
+"msg.door_holds" = "The metal door closes. GOD RED cannot break it.";
+"msg.blood_damage" = "Blood on the screen — you took damage!";
+"msg.lights_on" = "Turn off the lights before you escape.";
+"msg.lights_off" = "All lights are off. Escape now!";
+"msg.light_toggled" = "Light switched.";
+"msg.secret_leave" = "You stepped back through the wall.";
+"wall.dont_enter" = "Don't enter this wall";

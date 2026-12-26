@@ -64,24 +64,46 @@ enum LegoBuilder {
     }
 
     /// A blocky LEGO house with a roof, a door and glowing windows.
+    /// Walls are hollow so you can walk inside and see the blood marks.
     static func house(bodyColor: UIColor, roofColor: UIColor, metallic: Bool = false) -> SCNNode {
         let root = SCNNode()
         let w: CGFloat = 3.2
-        let h: CGFloat = 2.6
+        let h: CGFloat = 3.6
         let l: CGFloat = 3.0
+        let t: CGFloat = 0.18
 
-        // Walls
         let bodyColorFinal = metallic ? UIColor(white: 0.72, alpha: 1) : bodyColor
         let bodyEmission = metallic ? UIColor(white: 0.18, alpha: 1) : nil
-        let body = brick(width: w, height: h, length: l, color: bodyColorFinal,
-                         studs: false, emission: bodyEmission)
-        if metallic, let mat = body.geometry?.materials.first {
-            mat.metalness.contents = 0.95
-            mat.roughness.contents = 0.25
-            mat.specular.contents = UIColor.white
+
+        func wall(width: CGFloat, length: CGFloat, x: Float, z: Float) {
+            let piece = brick(width: width, height: h, length: length, color: bodyColorFinal,
+                              studs: false, emission: bodyEmission)
+            if metallic, let mat = piece.geometry?.materials.first {
+                mat.metalness.contents = 0.95
+                mat.roughness.contents = 0.25
+                mat.specular.contents = UIColor.white
+            }
+            piece.position = SCNVector3(x, Float(h / 2), z)
+            root.addChildNode(piece)
         }
-        body.position = SCNVector3(0, Float(h / 2), 0)
-        root.addChildNode(body)
+
+        wall(width: w, length: t, x: 0, z: Float(-l / 2 + t / 2))
+        wall(width: t, length: l, x: Float(-w / 2 + t / 2), z: 0)
+        wall(width: t, length: l, x: Float(w / 2 - t / 2), z: 0)
+        // Front wall with a door gap in the middle.
+        let doorGap: CGFloat = 1.15
+        let sideW = (w - doorGap) * 0.5
+        wall(width: sideW, length: t, x: Float(-(doorGap + sideW) * 0.5), z: Float(l / 2 - t / 2))
+        wall(width: sideW, length: t, x: Float((doorGap + sideW) * 0.5), z: Float(l / 2 - t / 2))
+        let lintel = brick(width: doorGap, height: 0.7, length: t, color: bodyColorFinal,
+                           studs: false, emission: bodyEmission)
+        lintel.position = SCNVector3(0, Float(h - 0.35), Float(l / 2 - t / 2))
+        root.addChildNode(lintel)
+
+        let floor = brick(width: w - 0.1, height: 0.06, length: l - 0.1,
+                          color: UIColor(white: 0.12, alpha: 1))
+        floor.position = SCNVector3(0, 0.03, 0)
+        root.addChildNode(floor)
 
         // Roof (a pyramid sitting on top of the walls)
         let roof = SCNNode(geometry: SCNPyramid(width: w + 0.5, height: 1.7, length: l + 0.5))
@@ -95,31 +117,28 @@ enum LegoBuilder {
             roofMat.diffuse.contents = roofColor
         }
         roof.geometry?.materials = [roofMat]
-        roof.position = SCNVector3(0, Float(h), 0)
+        // Sit the pyramid on the walls so the camera is never inside the roof.
+        roof.position = SCNVector3(0, Float(h + 0.85), 0)
         root.addChildNode(roof)
 
-        // Door
-        let door = SCNBox(width: 0.85, height: 1.35, length: 0.12, chamferRadius: 0.02)
-        let doorMat = SCNMaterial()
-        if metallic {
-            doorMat.diffuse.contents = UIColor(white: 0.55, alpha: 1)
-            doorMat.metalness.contents = 1.0
-            doorMat.emission.contents = UIColor(white: 0.12, alpha: 1)
-        } else {
-            doorMat.diffuse.contents = UIColor(white: 0.06, alpha: 1)
-        }
-        door.materials = [doorMat]
-        let doorNode = SCNNode(geometry: door)
-        doorNode.position = SCNVector3(0, 0.68, Float(l / 2) + 0.02)
-        root.addChildNode(doorNode)
+        let lamp = SCNNode()
+        lamp.light = SCNLight()
+        lamp.light?.type = .omni
+        lamp.light?.color = UIColor(red: 1.0, green: 0.72, blue: 0.55, alpha: 1)
+        lamp.light?.intensity = 280
+        lamp.light?.attenuationEndDistance = 7
+        lamp.position = SCNVector3(0, 2.8, 0)
+        root.addChildNode(lamp)
+
+        // Open doorway so you can walk in and see the blood marks.
 
         // Two windows, randomly lit so the street feels alive (and scary)
         let leftWindow = window(lit: metallic ? true : Bool.random())
-        leftWindow.position = SCNVector3(-0.95, 1.7, Float(l / 2) + 0.02)
+        leftWindow.position = SCNVector3(-0.95, 2.15, Float(l / 2) + 0.02)
         root.addChildNode(leftWindow)
 
         let rightWindow = window(lit: metallic ? true : Bool.random())
-        rightWindow.position = SCNVector3(0.95, 1.7, Float(l / 2) + 0.02)
+        rightWindow.position = SCNVector3(0.95, 2.15, Float(l / 2) + 0.02)
         root.addChildNode(rightWindow)
 
         // Soft glow over the metal house so you can spot it at night.

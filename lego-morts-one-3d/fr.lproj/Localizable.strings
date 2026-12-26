@@ -14,8 +14,9 @@
 
 /* HUD / controls */
 "hud.controls" = "Doigt gauche : courir   •   Doigt droit : regarder (même en courant)";
-"hud.death" = "TU ES MORT\n\nTouchez pour revivre\n(même objectif)";
+"hud.death" = "Ce n'est pas ton heure. Relève-toi";
 "hud.win" = "TU T'ES ÉCHAPPÉ !\n\nTu as enfermé GLYTCHER dans la grotte\net pris l'ascenseur.\n\nTouchez pour rejouer";
+"hud.win_black" = "Tu t'es échappé.";
 "hud.continue" = "Continuer — même objectif.";
 "hud.continue_restore" = "Continuer — retour à votre objectif.";
 "hud.start_hint" = "Gauche = courir. Droite = regarder. Poursuite GOD RED : regardez derrière !";
@@ -34,6 +35,9 @@
 "scare.glytcher" = "GLYTCHER\nTE DÉVORE\n\nPARASITES ET CRIS";
 "scare.hole" = "TU LÈVES LES YEUX...\n\nGOD RED MANGE TA TÊTE\nSONNELVES PREND TON CŒUR";
 "scare.timeout" = "LE TEMPS EST ÉCOULÉ\n\nGOD RED MANGE TA TÊTE\nSONNELVES PREND TON CŒUR";
+"scare.red_eat" = "GOD RED TE COUPE\n\nIL MANGE TA TÊTE";
+"scare.son_heart" = "SONNELVES T'ATTRAPE\n\nIL PREND TON CŒUR";
+"scare.glytcher_void" = "GLYTCHER TE JETTE\nDANS LE VIDE";
 
 /* Intro / cutscenes */
 "intro.city.title" = "LA VILLE";
@@ -50,7 +54,7 @@
 "cut.falls.title" = "IL TOMBE";
 "cut.falls.body" = "GOD RED tombe dans le trou.\nTu tombes après lui\ndans le couloir de métal.";
 "cut.hole.title" = "DEPUIS LE TROU";
-"cut.hole.body" = "GOD RED sort du trou derrière toi.\n2 kilomètres jusqu'à la porte de métal.\nCOURS — tu peux encore regarder autour !";
+"cut.hole.body" = "GOD RED sort du trou derrière toi.\nSaute la lave. Prends le chemin de droite.\nCOURS — tu peux encore regarder autour !";
 "cut.door.title" = "CINÉMATIQUE 3";
 "cut.door.body" = "La porte de métal !\nGOD RED la fracasse.\nTourne à GAUCHE et continue de courir !";
 "cut.son.title" = "SONNELVES";
@@ -69,8 +73,8 @@
 /* Objectives */
 "obj1" = "OBJECTIF 1\nRamasse 20 métaux";
 "obj2" = "OBJECTIF 2\nApporte le métal à la maison MÉTAL — 35 au total";
-"obj3" = "OBJECTIF 3\nEntre dans le trou — cours 2 km, porte de métal, tourne à GAUCHE";
-"obj3.run" = "OBJECTIF 3\nGOD RED sort du trou — cours 2 km, puis tourne à GAUCHE";
+"obj3" = "OBJECTIF 3\nEntre le code du trou, prends le train, puis fuis GOD RED";
+"obj3.run" = "OBJECTIF 3\nPoursuite GOD RED — saute, prends le bon chemin, baisse-toi";
 "obj4" = "OBJECTIF 4\nMaison géante — 3 leviers, cache-toi de SONNELVES\nPuis sors par la petite salle de métal";
 "obj5" = "OBJECTIF 5\nFuis le village en 2:30 — ou tu meurs";
 "obj6" = "OBJECTIF 6\nPoursuite — SONNELVES vitesse 18\nGauche/droite ×10 — baisse-toi et saute !";
@@ -102,7 +106,7 @@
 "msg.lever_water" = "Levier sous l'eau ! (%d/3)";
 "msg.escaped_house_room" = "Tu sors par la petite salle de métal !";
 "msg.fell_hole" = "Tu tombes dans le trou !";
-"msg.red_hole" = "GOD RED sort du trou — COURS 2 kilomètres !";
+"msg.red_hole" = "GOD RED sort du trou — COURS !";
 "msg.gate_closed" = "Grille fermée — petite salle de métal et maison géante devant !";
 "msg.close_gate" = "Ferme la grille de métal !";
 "msg.slammed_gate" = "Tu claques la grille de métal !";
@@ -175,3 +179,29 @@
 "save.completed" = "Terminé";
 "save.completed_escaped" = "Terminé — tu t'es échappé";
 "save.unknown" = "Objectif inconnu";
+
+/* New village / chase / death */
+"hud.hole_code" = "Code du trou : %d / %d\nrouge, vert, bleu, noir";
+"hud.train_hole" = "Monte dans le petit train vers le trou";
+"hud.chase" = "COURS — saute la lave, chemin de droite, baisse-toi%@";
+"hud.chase_start" = "GOD RED te poursuit — SAUTE la lave !";
+"hud.hang" = "Accroché à la barre de bois...";
+"hud.minecart" = "Wagon — BAISSE-TOI sous la barre de bois !";
+"hud.sealed_door" = "La porte de métal tient. GOD RED ne peut pas la casser.";
+"hint.hole_code" = "Touche une dalle : rouge, vert, bleu, noir";
+"hint.flashlight" = "Touche pour prendre la lampe";
+"hint.lights" = "Éteins toutes les lumières avant de fuir";
+"msg.secret_inside" = "Tu as traversé le mur.";
+"msg.flashlight" = "Lampe allumée — tu vois mieux.";
+"msg.code_ok" = "Code : %@";
+"msg.code_bad" = "Mauvaise couleur. Recommence le code.";
+"msg.train" = "Le petit train arrive.";
+"msg.hang_bar" = "Tu t'accroches à la barre — des pierres tombent sur tes doigts !";
+"msg.minecart" = "Tu tombes dans le wagon !";
+"msg.door_holds" = "La porte de métal se ferme. GOD RED ne peut pas la casser.";
+"msg.blood_damage" = "Du sang sur l'écran — tu as pris des dégâts !";
+"msg.lights_on" = "Éteins les lumières avant de fuir.";
+"msg.lights_off" = "Toutes les lumières sont éteintes. Fuis maintenant !";
+"msg.light_toggled" = "Lumière changée.";
+"msg.secret_leave" = "Tu as retraversé le mur.";
+"wall.dont_enter" = "N'entre pas dans ce mur";

@@ -45,6 +45,9 @@ final class GameViewController: UIViewController {
     private let jumpscareView = UIView()
     private let jumpscareLabel = UILabel()
     private let winView = UIView()
+    private let bloodOverlay = UIView()
+    private let blackoutView = UIView()
+    private let blackoutLabel = UILabel()
     private let jumpButton = UIButton(type: .system)
     private let crouchButton = UIButton(type: .system)
     private let freezeButton = UIButton(type: .system)
@@ -74,6 +77,12 @@ final class GameViewController: UIViewController {
             break
         case "intro":
             beginNewGame()
+        case "house", "secret", "inside", "hole", "chase", "red", "corpse", "son":
+            menuView?.removeFromSuperview()
+            menuView = nil
+            let raw = (args[i + 1] == "hole" || args[i + 1] == "chase") ? 2 : 0
+            startGameplay(at: raw, quiet: true)
+            director.prepareFeatureScreenshot(args[i + 1])
         default:
             guard let raw = Int(args[i + 1]) else { return }
             menuView?.removeFromSuperview()
@@ -113,13 +122,16 @@ final class GameViewController: UIViewController {
             Self.onMain { self?.showMessage(text) }
         }
         director.onDeath = { [weak self] killer in
-            Self.onMain { self?.showJumpscare(killedBy: killer) }
+            Self.onMain { self?.playKillThenDeath(killedBy: killer) }
         }
         director.onWin = { [weak self] in
             Self.onMain {
                 SaveGameStore.markActiveFinished()
-                self?.showWin()
+                self?.playWinBlackout()
             }
+        }
+        director.onBloodDamage = { [weak self] health in
+            Self.onMain { self?.flashBloodMarks(health: health) }
         }
         director.onInteractHint = { [weak self] text in
             Self.onMain {
@@ -208,7 +220,7 @@ final class GameViewController: UIViewController {
         joyKnob.isHidden = true
         view.addSubview(joyKnob)
 
-        jumpscareView.backgroundColor = .black
+        jumpscareView.backgroundColor = .clear
         jumpscareView.isHidden = true
         jumpscareView.isUserInteractionEnabled = false
         jumpscareView.translatesAutoresizingMaskIntoConstraints = false
@@ -221,12 +233,13 @@ final class GameViewController: UIViewController {
         jumpscareView.addSubview(jumpscareLabel)
         pinCenter(jumpscareLabel, in: jumpscareView)
 
-        deathView.backgroundColor = UIColor(red: 0.35, green: 0, blue: 0, alpha: 0.82)
+        deathView.backgroundColor = .black
         deathView.isHidden = true
         deathView.isUserInteractionEnabled = false
         deathView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(deathView)
         deathLabel.text = L10n.tr("hud.death")
+        deathLabel.textColor = .white
         deathLabel.font = .systemFont(ofSize: 26, weight: .heavy)
         deathLabel.textColor = .white
         deathLabel.textAlignment = .center
@@ -235,7 +248,25 @@ final class GameViewController: UIViewController {
         deathView.addSubview(deathLabel)
         pinCenter(deathLabel, in: deathView)
 
-        winView.backgroundColor = UIColor(red: 0.0, green: 0.2, blue: 0.1, alpha: 0.85)
+        winView.backgroundColor = .black
+
+        bloodOverlay.backgroundColor = .clear
+        bloodOverlay.isUserInteractionEnabled = false
+        bloodOverlay.isHidden = true
+        bloodOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bloodOverlay)
+
+        blackoutView.backgroundColor = .black
+        blackoutView.isHidden = true
+        blackoutView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(blackoutView)
+        blackoutLabel.font = .systemFont(ofSize: 26, weight: .heavy)
+        blackoutLabel.textColor = .white
+        blackoutLabel.textAlignment = .center
+        blackoutLabel.numberOfLines = 0
+        blackoutLabel.translatesAutoresizingMaskIntoConstraints = false
+        blackoutView.addSubview(blackoutLabel)
+        pinCenter(blackoutLabel, in: blackoutView)
         winView.isHidden = true
         winView.isUserInteractionEnabled = false
         winView.translatesAutoresizingMaskIntoConstraints = false
@@ -273,6 +304,14 @@ final class GameViewController: UIViewController {
             jumpscareView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             jumpscareView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             jumpscareView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bloodOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            bloodOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            bloodOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bloodOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            blackoutView.topAnchor.constraint(equalTo: view.topAnchor),
+            blackoutView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            blackoutView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            blackoutView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
             deathView.topAnchor.constraint(equalTo: view.topAnchor),
             deathView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -538,48 +577,152 @@ final class GameViewController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4, execute: work)
     }
 
-    private func showJumpscare(killedBy: Killer) {
+    private func playKillThenDeath(killedBy: Killer) {
         resetInput()
-        // Always show GOD RED + SONNELVES killing you together.
-        jumpscareView.backgroundColor = UIColor(red: 0.35, green: 0, blue: 0, alpha: 1)
+        playKillScene(killedBy: killedBy) { [weak self] in
+            self?.showDeath()
+        }
+    }
+
+    private func playKillScene(killedBy: Killer, completion: @escaping () -> Void) {
+        jumpscareView.backgroundColor = UIColor.black.withAlphaComponent(0.0)
         jumpscareLabel.textColor = .white
         switch killedBy {
-        case .godRed, .sonnelves, .hole, .timeout:
-            jumpscareLabel.text = L10n.tr("scare.default")
+        case .godRed:
+            jumpscareLabel.text = L10n.tr("scare.red_eat")
+            playRedEatKill()
+        case .sonnelves:
+            jumpscareLabel.text = L10n.tr("scare.son_heart")
+            playSonnelvesHeartKill()
+        case .glytcher:
+            jumpscareLabel.text = L10n.tr("scare.glytcher_void")
+            playGlytcherVoidKill()
         case .glitch:
             jumpscareLabel.text = L10n.tr("scare.glitch")
         case .electric:
             jumpscareLabel.text = L10n.tr("scare.electric")
-            jumpscareView.backgroundColor = UIColor(red: 0.05, green: 0.15, blue: 0.4, alpha: 1)
-        case .glytcher:
-            jumpscareLabel.text = L10n.tr("scare.glytcher")
-            jumpscareView.backgroundColor = UIColor(red: 0.15, green: 0.35, blue: 0.1, alpha: 1)
-        }
-        if killedBy == .hole {
+        case .hole:
             jumpscareLabel.text = L10n.tr("scare.hole")
-        } else if killedBy == .timeout {
+        case .timeout:
             jumpscareLabel.text = L10n.tr("scare.timeout")
+            playRedEatKill()
         }
         jumpscareView.alpha = 0
         jumpscareView.isHidden = false
-        UIView.animate(withDuration: 0.08, animations: {
-            self.jumpscareView.alpha = 1
-        }, completion: { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-                self.jumpscareView.isHidden = true
-                self.showDeath()
-            }
-        })
+        UIView.animate(withDuration: 0.25) { self.jumpscareView.alpha = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+            self.jumpscareView.isHidden = true
+            self.world.scene.rootNode.childNode(withName: "killHead", recursively: true)?.removeFromParentNode()
+            self.world.scene.rootNode.childNode(withName: "killHeart", recursively: true)?.removeFromParentNode()
+            self.world.scene.background.contents = UIColor(red: 0.02, green: 0.02, blue: 0.06, alpha: 1)
+            completion()
+        }
+    }
+
+    private func placeKillerInFront(_ node: SCNNode) {
+        node.isHidden = false
+        let target = world.player.position + world.player.forward * 1.7
+        node.simdPosition = SIMD3<Float>(target.x, world.player.position.y, target.z)
+        let dx = world.player.position.x - target.x
+        let dz = world.player.position.z - target.z
+        node.eulerAngles = SCNVector3(0, atan2(dx, dz), 0)
+    }
+
+    private func playRedEatKill() {
+        placeKillerInFront(world.godRed.node)
+        let head = Props.playerHead()
+        let start = world.player.cameraNode.presentation.worldPosition
+        head.position = start
+        world.scene.rootNode.addChildNode(head)
+        let mouth = world.godRed.node.simdPosition + SIMD3<Float>(0, 2.9, 0) + world.player.forward * -0.4
+        head.runAction(SCNAction.sequence([
+            SCNAction.wait(duration: 0.35),
+            SCNAction.move(to: SCNVector3(mouth.x, mouth.y, mouth.z), duration: 0.7),
+            SCNAction.scale(to: 0.15, duration: 0.35),
+            SCNAction.fadeOut(duration: 0.2)
+        ]))
+        world.godRed.node.runAction(SCNAction.sequence([
+            SCNAction.moveBy(x: 0, y: 0.15, z: 0, duration: 0.2),
+            SCNAction.rotateBy(x: 0.35, y: 0, z: 0, duration: 0.25),
+            SCNAction.rotateBy(x: -0.35, y: 0, z: 0, duration: 0.25)
+        ]))
+    }
+
+    private func playSonnelvesHeartKill() {
+        placeKillerInFront(world.sonnelves.node)
+        let heart = Props.playerHeart()
+        let start = world.player.position + SIMD3<Float>(0, 1.3, 0) + world.player.forward * 0.4
+        heart.simdPosition = start
+        world.scene.rootNode.addChildNode(heart)
+        let hand = world.sonnelves.node.simdPosition + SIMD3<Float>(0, 2.1, 0)
+        heart.runAction(SCNAction.sequence([
+            SCNAction.wait(duration: 0.25),
+            SCNAction.move(to: SCNVector3(hand.x, hand.y, hand.z), duration: 0.8),
+            SCNAction.group([
+                SCNAction.moveBy(x: 0, y: 0.6, z: 0, duration: 0.4),
+                SCNAction.scale(to: 1.4, duration: 0.4)
+            ])
+        ]))
+        world.sonnelves.node.runAction(SCNAction.sequence([
+            SCNAction.moveBy(x: 0, y: 0, z: 0.2, duration: 0.3),
+            SCNAction.rotateBy(x: 0.2, y: 0.3, z: 0, duration: 0.4)
+        ]))
+    }
+
+    private func playGlytcherVoidKill() {
+        placeKillerInFront(world.glytcher.node)
+        world.scene.background.contents = UIColor.black
+        world.glytcher.node.runAction(SCNAction.moveBy(x: 0, y: 0.8, z: 0, duration: 0.4))
+        world.player.cameraNode.runAction(SCNAction.sequence([
+            SCNAction.wait(duration: 0.35),
+            SCNAction.moveBy(x: 0, y: -10, z: 0, duration: 1.3)
+        ]))
     }
 
     private func showDeath() {
         resetInput()
+        deathView.alpha = 0
         deathView.isHidden = false
+        UIView.animate(withDuration: 0.4) { self.deathView.alpha = 1 }
     }
 
-    private func showWin() {
+    private func playWinBlackout() {
         resetInput()
-        winView.isHidden = false
+        blackoutLabel.text = ""
+        blackoutView.alpha = 0
+        blackoutView.isHidden = false
+        UIView.animate(withDuration: 0.8, animations: {
+            self.blackoutView.alpha = 1
+        }, completion: { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                _ = SaveGameStore.createNewGame()
+                self.director.restart()
+                self.blackoutView.isHidden = true
+            }
+        })
+    }
+
+    private func flashBloodMarks(health: Int) {
+        bloodOverlay.subviews.forEach { $0.removeFromSuperview() }
+        bloodOverlay.isHidden = false
+        let spots = [
+            CGRect(x: 0, y: 0, width: 90, height: 140),
+            CGRect(x: view.bounds.width - 80, y: 40, width: 80, height: 160),
+            CGRect(x: 20, y: view.bounds.height - 180, width: 110, height: 120),
+            CGRect(x: view.bounds.width - 120, y: view.bounds.height - 160, width: 100, height: 130)
+        ]
+        for rect in spots {
+            let blot = UIView(frame: rect)
+            blot.backgroundColor = UIColor(red: 0.45, green: 0, blue: 0, alpha: 0.72)
+            blot.layer.cornerRadius = 40
+            bloodOverlay.addSubview(blot)
+        }
+        bloodOverlay.alpha = 1
+        UIView.animate(withDuration: 1.4, delay: 0.4, options: [], animations: {
+            self.bloodOverlay.alpha = health <= 1 ? 0.55 : 0
+        }, completion: { _ in
+            if health > 1 { self.bloodOverlay.isHidden = true }
+        })
     }
 
     private func resetInput() {

@@ -146,9 +146,47 @@ final class DeuxRouge: Chaser {
             }
         }
 
-        let mouth = LegoBuilder.brick(width: 0.95, height: 0.28, length: 0.12, color: dark)
-        mouth.position = SCNVector3(0, 2.95, 0.55)
-        node.addChildNode(mouth)
+        addScarySmile(on: node, y: 2.92, z: 0.56, width: 1.05)
+        addNails(to: leftArm, y: -0.92)
+        addNails(to: rightArm, y: -0.92)
+        addNails(to: leftLeg, y: -0.72)
+        addNails(to: rightLeg, y: -0.72)
+    }
+}
+
+/// Shared claws and a wide scary smile for GOD RED and SONNELVES.
+func addNails(to limb: SCNNode, y: Float) {
+    let nailColor = UIColor(white: 0.82, alpha: 1)
+    for dx in [-0.12, 0.0, 0.12] as [Float] {
+        let nail = SCNNode(geometry: SCNCone(topRadius: 0.008, bottomRadius: 0.05, height: 0.48))
+        let mat = SCNMaterial()
+        mat.diffuse.contents = nailColor
+        nail.geometry?.materials = [mat]
+        nail.eulerAngles = SCNVector3(Float.pi / 2.4, 0, 0)
+        nail.position = SCNVector3(dx, y, 0.22)
+        limb.addChildNode(nail)
+    }
+}
+
+func addScarySmile(on root: SCNNode, y: Float, z: Float, width: Float) {
+    let dark = UIColor(red: 0.12, green: 0.0, blue: 0.0, alpha: 1)
+    let mouth = LegoBuilder.brick(width: CGFloat(width), height: 0.22, length: 0.1, color: dark)
+    mouth.position = SCNVector3(0, y, z)
+    root.addChildNode(mouth)
+    let teeth = 7
+    for i in 0..<teeth {
+        let t = Float(i) / Float(teeth - 1)
+        let x = -width * 0.42 + t * width * 0.84
+        let tooth = LegoBuilder.brick(width: 0.08, height: 0.16, length: 0.08, color: UIColor(white: 0.92, alpha: 1))
+        tooth.position = SCNVector3(x, y - 0.12, z + 0.04)
+        root.addChildNode(tooth)
+    }
+    // Upturned corners make the smile look wrong and wide.
+    for side: Float in [-1, 1] {
+        let corner = LegoBuilder.brick(width: 0.12, height: 0.18, length: 0.08, color: dark)
+        corner.position = SCNVector3(side * width * 0.48, y + 0.08, z)
+        corner.eulerAngles = SCNVector3(0, 0, side * 0.5)
+        root.addChildNode(corner)
     }
 }
 
@@ -251,9 +289,11 @@ final class Sonnelves: Chaser {
             node.addChildNode(eye)
         }
 
-        let mouth = LegoBuilder.brick(width: 0.85, height: 0.3, length: 0.12, color: dark)
-        mouth.position = SCNVector3(0, 2.78, 0.52)
-        node.addChildNode(mouth)
+        addScarySmile(on: node, y: 2.76, z: 0.53, width: 0.95)
+        addNails(to: leftArm, y: -0.88)
+        addNails(to: rightArm, y: -0.88)
+        addNails(to: goodLeg, y: -0.68)
+        addNails(to: brokenLeg, y: -0.48)
     }
 }
 

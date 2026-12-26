@@ -47,7 +47,24 @@ final class Player {
         flash.light?.attenuationStartDistance = 1
         flash.light?.attenuationEndDistance = 70
         flash.light?.castsShadow = false
+        flash.name = "flashlight"
         cameraNode.addChildNode(flash)
+    }
+
+    private(set) var hasStrongFlashlight = false
+
+    func boostFlashlight() {
+        hasStrongFlashlight = true
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.intensity = 2800
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.attenuationEndDistance = 110
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.spotOuterAngle = 80
+    }
+
+    func resetFlashlight() {
+        hasStrongFlashlight = false
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.intensity = isHiding ? 120 : 1500
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.attenuationEndDistance = 70
+        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.spotOuterAngle = 68
     }
 
     /// Turn the view from a finger drag (in screen points). Works while running.
@@ -159,7 +176,7 @@ final class Player {
         // Dim the flashlight when hiding in a locker.
         cameraNode.childNodes.forEach { child in
             if child.light != nil {
-                child.light?.intensity = hidden ? 120 : 1500
+                child.light?.intensity = hidden ? 120 : (hasStrongFlashlight ? 2800 : 1500)
             }
         }
     }

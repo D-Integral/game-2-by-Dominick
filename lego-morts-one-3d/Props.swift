@@ -263,4 +263,219 @@ enum Props {
 
         return root
     }
+
+    static func wallBlood() -> SCNNode {
+        let plane = SCNPlane(width: 0.95, height: 1.25)
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.55, green: 0.03, blue: 0.03, alpha: 0.95)
+        mat.emission.contents = UIColor(red: 0.38, green: 0.02, blue: 0.02, alpha: 1)
+        mat.isDoubleSided = true
+        plane.materials = [mat]
+        let node = SCNNode(geometry: plane)
+        return node
+    }
+
+    static func bloodCircle(radius: CGFloat = 1.6) -> SCNNode {
+        let cyl = SCNCylinder(radius: radius, height: 0.04)
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.4, green: 0.02, blue: 0.02, alpha: 1)
+        mat.emission.contents = UIColor(red: 0.16, green: 0, blue: 0, alpha: 1)
+        cyl.materials = [mat]
+        let node = SCNNode(geometry: cyl)
+        node.position = SCNVector3(0, 0.03, 0)
+        return node
+    }
+
+    static func wallText(_ text: String) -> SCNNode {
+        let scnText = SCNText(string: text, extrusionDepth: 0.04)
+        scnText.font = UIFont.systemFont(ofSize: 0.22, weight: .black)
+        scnText.flatness = 0.2
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.7, green: 0.05, blue: 0.05, alpha: 1)
+        mat.emission.contents = UIColor(red: 0.35, green: 0, blue: 0, alpha: 1)
+        scnText.materials = [mat]
+        let node = SCNNode(geometry: scnText)
+        let (min, max) = node.boundingBox
+        node.pivot = SCNMatrix4MakeTranslation((min.x + max.x) * 0.5, (min.y + max.y) * 0.5, 0)
+        return node
+    }
+
+    static func chainedSkeleton() -> (root: SCNNode, flashlight: SCNNode) {
+        let root = SCNNode()
+        let bone = UIColor(white: 0.88, alpha: 1)
+        let chainColor = UIColor(white: 0.35, alpha: 1)
+
+        for x: Float in [-0.55, 0.55] {
+            for i in 0..<6 {
+                let link = SCNNode(geometry: SCNTorus(ringRadius: 0.08, pipeRadius: 0.025))
+                let mat = SCNMaterial()
+                mat.diffuse.contents = chainColor
+                mat.metalness.contents = 0.8
+                link.geometry?.materials = [mat]
+                link.position = SCNVector3(x, 3.4 - Float(i) * 0.18, 0)
+                link.eulerAngles = SCNVector3(i % 2 == 0 ? 0 : Float.pi / 2, 0, 0)
+                root.addChildNode(link)
+            }
+        }
+
+        let skull = SCNNode(geometry: SCNSphere(radius: 0.28))
+        let skullMat = SCNMaterial()
+        skullMat.diffuse.contents = bone
+        skull.geometry?.materials = [skullMat]
+        skull.position = SCNVector3(0, 2.15, 0)
+        root.addChildNode(skull)
+
+        let torso = LegoBuilder.brick(width: 0.55, height: 0.9, length: 0.28, color: bone)
+        torso.position = SCNVector3(0, 1.45, 0)
+        root.addChildNode(torso)
+
+        for x: Float in [-0.22, 0.22] {
+            let leg = LegoBuilder.brick(width: 0.16, height: 0.9, length: 0.16, color: bone)
+            leg.position = SCNVector3(x, 0.55, 0)
+            root.addChildNode(leg)
+        }
+
+        let leftArm = LegoBuilder.brick(width: 0.14, height: 0.85, length: 0.14, color: bone)
+        leftArm.position = SCNVector3(-0.55, 2.15, 0)
+        root.addChildNode(leftArm)
+        let rightArm = LegoBuilder.brick(width: 0.14, height: 0.85, length: 0.14, color: bone)
+        rightArm.position = SCNVector3(0.55, 2.15, 0)
+        root.addChildNode(rightArm)
+
+        let flashlight = SCNNode()
+        flashlight.name = "skeletonFlashlight"
+        let body = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 0.38))
+        let bodyMat = SCNMaterial()
+        bodyMat.diffuse.contents = UIColor(white: 0.2, alpha: 1)
+        body.geometry?.materials = [bodyMat]
+        body.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
+        flashlight.addChildNode(body)
+        let lens = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 0.05))
+        let lensMat = SCNMaterial()
+        lensMat.diffuse.contents = UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)
+        lensMat.emission.contents = UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1)
+        lens.geometry?.materials = [lensMat]
+        lens.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
+        lens.position = SCNVector3(0, 0, 0.2)
+        flashlight.addChildNode(lens)
+        flashlight.position = SCNVector3(0.55, 1.7, 0.12)
+        root.addChildNode(flashlight)
+
+        return (root, flashlight)
+    }
+
+    static func colorPad(color: UIColor, name: String) -> SCNNode {
+        let root = SCNNode()
+        root.name = name
+        let box = SCNBox(width: 0.7, height: 0.18, length: 0.7, chamferRadius: 0.04)
+        let mat = SCNMaterial()
+        mat.diffuse.contents = color
+        mat.emission.contents = color.withAlphaComponent(0.45)
+        box.materials = [mat]
+        let node = SCNNode(geometry: box)
+        node.position = SCNVector3(0, 0.12, 0)
+        root.addChildNode(node)
+        // Light rim so the black pad still reads on the dark ground.
+        let rim = SCNBox(width: 0.86, height: 0.06, length: 0.86, chamferRadius: 0.03)
+        let rimMat = SCNMaterial()
+        rimMat.diffuse.contents = UIColor(white: 0.75, alpha: 1)
+        rimMat.emission.contents = UIColor(white: 0.25, alpha: 1)
+        rim.materials = [rimMat]
+        let rimNode = SCNNode(geometry: rim)
+        rimNode.position = SCNVector3(0, 0.04, 0)
+        root.addChildNode(rimNode)
+        return root
+    }
+
+    static func littleTrain() -> SCNNode {
+        let root = SCNNode()
+        root.name = "littleTrain"
+        let body = LegoBuilder.brick(width: 1.6, height: 0.7, length: 2.4,
+                                     color: UIColor(red: 0.55, green: 0.12, blue: 0.1, alpha: 1))
+        body.position = SCNVector3(0, 0.55, 0)
+        root.addChildNode(body)
+        let cabin = LegoBuilder.brick(width: 1.3, height: 0.8, length: 1.0,
+                                      color: UIColor(red: 0.2, green: 0.2, blue: 0.22, alpha: 1))
+        cabin.position = SCNVector3(0, 1.2, -0.5)
+        root.addChildNode(cabin)
+        for x: Float in [-0.7, 0.7] {
+            for z: Float in [-0.7, 0.7] {
+                let wheel = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 0.12))
+                let mat = SCNMaterial()
+                mat.diffuse.contents = UIColor(white: 0.1, alpha: 1)
+                wheel.geometry?.materials = [mat]
+                wheel.eulerAngles = SCNVector3(0, 0, Float.pi / 2)
+                wheel.position = SCNVector3(x, 0.22, z)
+                root.addChildNode(wheel)
+            }
+        }
+        return root
+    }
+
+    static func mineCart() -> SCNNode {
+        let root = SCNNode()
+        root.name = "mineCart"
+        let tub = LegoBuilder.brick(width: 1.8, height: 0.7, length: 2.2,
+                                    color: UIColor(white: 0.28, alpha: 1),
+                                    emission: UIColor(white: 0.05, alpha: 1))
+        tub.position = SCNVector3(0, 0.55, 0)
+        root.addChildNode(tub)
+        for x: Float in [-0.75, 0.75] {
+            for z: Float in [-0.7, 0.7] {
+                let wheel = SCNNode(geometry: SCNCylinder(radius: 0.2, height: 0.12))
+                let mat = SCNMaterial()
+                mat.diffuse.contents = UIColor(white: 0.12, alpha: 1)
+                wheel.geometry?.materials = [mat]
+                wheel.eulerAngles = SCNVector3(0, 0, Float.pi / 2)
+                wheel.position = SCNVector3(x, 0.2, z)
+                root.addChildNode(wheel)
+            }
+        }
+        return root
+    }
+
+    static func lavaPool(width: Float, length: Float) -> SCNNode {
+        let box = SCNBox(width: CGFloat(width), height: 0.2, length: CGFloat(length), chamferRadius: 0)
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 1.0, green: 0.35, blue: 0.05, alpha: 1)
+        mat.emission.contents = UIColor(red: 1.0, green: 0.25, blue: 0.0, alpha: 1)
+        box.materials = [mat]
+        let node = SCNNode(geometry: box)
+        node.position = SCNVector3(0, 0.14, 0)
+        return node
+    }
+
+    static func woodenBar() -> SCNNode {
+        let bar = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 4.2))
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.4, green: 0.25, blue: 0.1, alpha: 1)
+        bar.geometry?.materials = [mat]
+        bar.eulerAngles = SCNVector3(0, 0, Float.pi / 2)
+        return bar
+    }
+
+    static func fallingRock() -> SCNNode {
+        let rock = LegoBuilder.brick(width: 0.28, height: 0.22, length: 0.24,
+                                     color: UIColor(white: 0.28, alpha: 1))
+        return rock
+    }
+
+    static func playerHead() -> SCNNode {
+        let head = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 0.38))
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.98, green: 0.82, blue: 0.25, alpha: 1)
+        head.geometry?.materials = [mat]
+        head.name = "killHead"
+        return head
+    }
+
+    static func playerHeart() -> SCNNode {
+        let heart = SCNNode(geometry: SCNSphere(radius: 0.16))
+        let mat = SCNMaterial()
+        mat.diffuse.contents = UIColor(red: 0.75, green: 0.05, blue: 0.08, alpha: 1)
+        mat.emission.contents = UIColor(red: 0.4, green: 0, blue: 0, alpha: 1)
+        heart.geometry?.materials = [mat]
+        heart.name = "killHeart"
+        return heart
+    }
 }
