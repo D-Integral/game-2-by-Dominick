@@ -16,7 +16,7 @@
 "hud.controls" = "Doigt gauche : courir   •   Doigt droit : regarder (même en courant)";
 "hud.death" = "Ce n'est pas ton heure. Relève-toi";
 "hud.win" = "TU T'ES ÉCHAPPÉ !\n\nTu as enfermé GLYTCHER dans la grotte\net pris l'ascenseur.\n\nTouchez pour rejouer";
-"hud.win_black" = "Tu t'es échappé.";
+"hud.win_black" = "À suivre.\n\nVillage Deads.\nChapitre 1.\n\nPrépare-toi pour le Chapitre 2.\nNe sois pas trop confiant dans le Chapitre 2, car tu ne pourras pas te reposer là-bas.\n\nMéfie-toi de Skeleton";
 "hud.continue" = "Continuer — même objectif.";
 "hud.continue_restore" = "Continuer — retour à votre objectif.";
 "hud.start_hint" = "Gauche = courir. Droite = regarder. Poursuite GOD RED : regardez derrière !";
@@ -66,27 +66,27 @@
 "cut.water.title" = "EAU ÉLECTRIFIÉE";
 "cut.water.body" = "Cours sur le chemin. Saute les trous — dix fois.\nTouche l'eau et tu meurs.\nGLYTCHER chasse.";
 "cut.boss.title" = "COMBAT FINAL";
-"cut.boss.body" = "GLYTCHER encore.\nGèle-le. Coupe-le.\nQuatre fois — il vit toujours.";
-"cut.seal.title" = "SCELLE LA GROTTE";
-"cut.seal.body" = "Utilise la machine. Coupe sa tête.\nPuis ferme la porte de métal dehors.\nL'ascenseur est ta seule issue.";
+"cut.boss.body" = "GLYTCHER encore.\nCours dans le long couloir.\nGèle-le et coupe-le.";
+"cut.seal.title" = "LE COULOIR";
+"cut.seal.body" = "Saute par-dessus la lave et l'eau électrifiée.\nAtteins l'ascenseur pour fuir.";
 
 /* Objectives */
 "obj1" = "OBJECTIF 1\nRamasse 20 métaux";
 "obj2" = "OBJECTIF 2\nApporte le métal à la maison MÉTAL — 35 au total";
-"obj3" = "OBJECTIF 3\nEntre le code du trou, prends le train, puis fuis GOD RED";
+"obj3" = "OBJECTIF 3\nTrouve le code et la lampe, prends le train, puis fuis GOD RED";
 "obj3.run" = "OBJECTIF 3\nPoursuite GOD RED — saute, prends le bon chemin, baisse-toi";
 "obj4" = "OBJECTIF 4\nMaison géante — 3 leviers, cache-toi de SONNELVES\nPuis sors par la petite salle de métal";
 "obj5" = "OBJECTIF 5\nFuis le village en 2:30 — ou tu meurs";
 "obj6" = "OBJECTIF 6\nPoursuite — SONNELVES vitesse 18\nGauche/droite ×10 — baisse-toi et saute !";
 "obj7" = "OBJECTIF 7\nGrotte de GLYTCHER — cours, puis saute ×10\nLes trous d'eau tuent !";
-"obj8" = "OBJECTIF 8\nBOSS — gèle et coupe GLYTCHER 4 fois\nPuis scelle la porte et prends l'ascenseur";
+"obj8" = "OBJECTIF 8\nBOSS — cours dans le couloir,\narrête GLYTCHER et atteins l'ascenseur";
 "obj8.seal" = "OBJECTIF 8\nScelle la porte de la grotte — puis prends l'ascenseur";
 
 /* Messages */
 "msg.frozen" = "GLYTCHER est gelé !";
 "msg.thaws" = "GLYTCHER dégèle !";
 "msg.freeze_first" = "Gèle GLYTCHER d'abord !";
-"msg.cut" = "Coupé ! (%d/4) — il est encore vivant...";
+"msg.cut" = "Coupé ! (%d/2) Cours !";
 "msg.close_door" = "Maintenant ferme la porte de métal DEHORS !";
 "msg.fall_look" = "Tu tombes... tu lèves les yeux...";
 "msg.red_behind" = "GOD RED est derrière toi — COURS !";
@@ -163,7 +163,7 @@
 "hint.zigzag" = "Zigzag gauche/droite — boutons Sauter et Baisser";
 "hint.cave" = "Cours sur les dalles — SAUTE les trous d'eau !";
 "hint.seal" = "Scelle la porte dehors, puis l'ascenseur";
-"hint.boss" = "Bouton Geler, puis bouton Couper (×4)";
+"hint.boss" = "Gèle-le et coupe-le à chaque porte";
 "hint.gate" = "Ferme la grille de métal";
 "hint.metal_house" = "Trouve la maison MÉTAL brillante";
 
@@ -181,7 +181,7 @@
 "save.unknown" = "Objectif inconnu";
 
 /* New village / chase / death */
-"hud.hole_code" = "Code du trou : %d / %d\nrouge, vert, bleu, noir";
+"hud.hole_code" = "Code du trou : %d / %d\nrouge, vert, bleu, noir\nIl faut la lampe dans l'inventaire";
 "hud.train_hole" = "Monte dans le petit train vers le trou";
 "hud.chase" = "COURS — saute la lave, chemin de droite, baisse-toi%@";
 "hud.chase_start" = "GOD RED te poursuit — SAUTE la lave !";
@@ -190,18 +190,34 @@
 "hud.sealed_door" = "La porte de métal tient. GOD RED ne peut pas la casser.";
 "hint.hole_code" = "Touche une dalle : rouge, vert, bleu, noir";
 "hint.flashlight" = "Touche pour prendre la lampe";
-"hint.lights" = "Éteins toutes les lumières avant de fuir";
 "msg.secret_inside" = "Tu as traversé le mur.";
-"msg.flashlight" = "Lampe allumée — tu vois mieux.";
+"msg.flashlight" = "Lampe ajoutée à ton inventaire !";
 "msg.code_ok" = "Code : %@";
 "msg.code_bad" = "Mauvaise couleur. Recommence le code.";
 "msg.train" = "Le petit train arrive.";
 "msg.hang_bar" = "Tu t'accroches à la barre — des pierres tombent sur tes doigts !";
 "msg.minecart" = "Tu tombes dans le wagon !";
 "msg.door_holds" = "La porte de métal se ferme. GOD RED ne peut pas la casser.";
-"msg.blood_damage" = "Du sang sur l'écran — tu as pris des dégâts !";
-"msg.lights_on" = "Éteins les lumières avant de fuir.";
-"msg.lights_off" = "Toutes les lumières sont éteintes. Fuis maintenant !";
-"msg.light_toggled" = "Lumière changée.";
+"msg.blood_damage" = "Aïe ! Barrière touchée %d / %d";
 "msg.secret_leave" = "Tu as retraversé le mur.";
 "wall.dont_enter" = "N'entre pas dans ce mur";
+"hud.hits" = "Barrières touchées : %d / %d";
+"scare.lava" = "TU ES TOMBÉ\nDANS LA LAVE";
+"scare.damage" = "TU AS TOUCHÉ\n3 BARRIÈRES";
+"intro.expert.title" = "VILLAGE DEADS";
+"intro.expert.body" = "Tu es un expert du village.\nTu as quitté le village il y a 10 ans.\nMais tu es revenu quand tout le monde a disparu.";
+"hud.inventory" = "INVENTAIRE";
+"item.flashlight" = "Lampe";
+"item.empty" = "Vide";
+"hud.need_flashlight" = "Code validé ! Trouve la lampe dans la maison bleue.";
+"hint.find_flashlight" = "Suis la lumière jusqu'à la maison bleue";
+"msg.need_flashlight" = "Code accepté. Il te faut aussi la lampe dans ton inventaire.";
+"hud.boss_run" = "Cours dans le couloir !";
+"hud.boss_freeze" = "GÈLE GLYTCHER !";
+"hud.boss_cut" = "Maintenant COUPE-le !";
+"hud.boss_lava" = "SAUTE par-dessus la lave !";
+"hud.boss_water" = "SAUTE par-dessus l'eau électrifiée !";
+"hud.boss_escape" = "COURS vers l'ascenseur !";
+"msg.boss_station" = "Gèle GLYTCHER maintenant !";
+"msg.boss_lava" = "GLYTCHER est tombé dans la lave !";
+"msg.boss_speech" = "GLYTCHER a pris des dégâts !\n« Tu n'as sauvé personne ! »";

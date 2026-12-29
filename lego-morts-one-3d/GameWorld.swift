@@ -108,16 +108,16 @@ final class GameWorld {
     private(set) var holeCodeUnlocked = false
     private(set) var flashlightTaken = false
     private(set) var secretHouseInside = false
-    private(set) var giantLightsOff = false
+    private let ambientLight = SCNNode()
+    private let moonLight = SCNNode()
+    private var hallLights: [SCNNode] = []
+    var chaseBarriers: [Float] = []
     var secretHousePos = SIMD3<Float>(28, 0, 28)
     var secretHouseHalf: Float = 3.4
     var flashlightNode = SCNNode()
     var littleTrainNode = SCNNode()
     var mineCartNode = SCNNode()
     var holePads: [(name: String, node: SCNNode, colorKey: String)] = []
-    var houseLightSwitches: [SCNNode] = []
-    var houseLights: [SCNNode] = []
-    private var chaseCrouchZones: [(x: Float, half: Float)] = []
     private let secretHouseRoot = SCNNode()
     private let holePadRoot = SCNNode()
 
@@ -145,22 +145,34 @@ final class GameWorld {
     private var glitchZones: [(cx: Float, cz: Float, hw: Float, hd: Float)] = []
     private(set) var cavePlatforms: [SIMD3<Float>] = []
     private var caveWaterZones: [(cx: Float, cz: Float, hw: Float, hd: Float)] = []
-    var caveDoorRoot = SCNNode()
-    var caveDoorPanel = SCNNode()
-    var headMachineRoot = SCNNode()
+    // Boss hallway runs along -Z from bossArenaOrigin. Distances measured from the start.
+    let bossStep: Float = 30
+    let bossHalfWidth: Float = 3
     var caveElevatorRoot = SCNNode()
-    private(set) var caveDoorClosed = false
-    private(set) var caveElevatorOpen = false
-    private(set) var endAreaActive: EndArea = .none
+    private var bossGates: [SCNNode] = []
+    private(set) var bossGateLimit: Float = 39
+
+    func bossPos(_ d: Float) -> SIMD3<Float> {
+        SIMD3<Float>(bossArenaOrigin.x, 0, bossArenaOrigin.z - d)
+    }
+
+    func bossDistance(_ point: SIMD3<Float>) -> Float {
+        bossArenaOrigin.z - point.z
+    }
 
     func resetBossArenaState() {
-        caveDoorClosed = false
-        caveElevatorOpen = false
-        caveElevatorRoot.isHidden = true
-        caveDoorPanel.removeAllActions()
-        caveDoorPanel.position = SCNVector3(3.6, 2.4, 0)
+        bossGates.forEach { $0.isHidden = false }
+        bossGateLimit = bossStep + 9
         glytcher.resetBoss()
     }
+
+    func openBossGate(_ index: Int) {
+        bossGates[index].isHidden = true
+        bossGateLimit = index + 1 < bossGates.count ? bossStep * Float(index + 2) + 9 : bossStep * 5 + 6
+    }
+
+    private(set) var endAreaActive: EndArea = .none
+
 
     enum EndArea {
         case none, zigzag, cave, boss
@@ -221,7 +233,7 @@ final class GameWorld {
         floor.materials = [floorMat]
         scene.rootNode.addChildNode(SCNNode(geometry: floor))
 
-        let ambient = SCNNode()
+        let ambient = ambientLight
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
         ambient.light?.color = UIColor(red: 0.12, green: 0.13, blue: 0.22, alpha: 1)
@@ -236,7 +248,6 @@ final class GameWorld {
         moon.position = SCNVector3(-50, 60, -90)
         scene.rootNode.addChildNode(moon)
 
-        let moonLight = SCNNode()
         moonLight.light = SCNLight()
         moonLight.light?.type = .directional
         moonLight.light?.color = UIColor(red: 0.5, green: 0.6, blue: 0.9, alpha: 1)
@@ -462,7 +473,12 @@ final class GameWorld {
             }
         }
 
-        chaseCrouchZones = [(crouchAt, 5), (cartCrouchAt + 15, 5)]
+        chaseBarriers = [crouchAt - 3.5, crouchAt + 3.5, cartCrouchAt + 6, cartCrouchAt + 22]
+        for x in chaseBarriers {
+            let barrier = Props.woodenBar()
+            barrier.position = SCNVector3(x, 2.3, 0)
+            metalRoomRoot.addChildNode(barrier)
+        }
 
         // Main chase hall along +X, with a fork after the lava.
         addCorridor(centerX: chaseDoorAt * 0.5, centerZ: 0, lengthX: chaseDoorAt + 8, lengthZ: w)
@@ -491,10 +507,6 @@ final class GameWorld {
         hang.position = SCNVector3(hangBarAt, 3.4, 0)
         metalRoomRoot.addChildNode(hang)
 
-        let cartBar = Props.woodenBar()
-        cartBar.position = SCNVector3(cartCrouchAt + 15, 2.15, 0)
-        metalRoomRoot.addChildNode(cartBar)
-
         mineCartNode = Props.mineCart()
         mineCartNode.position = SCNVector3(cartStart, 0, 0)
         metalRoomRoot.addChildNode(mineCartNode)
@@ -519,14 +531,7 @@ final class GameWorld {
     }
 
     func inChaseLava(_ point: SIMD3<Float>) -> Bool {
-        abs(point.x - lavaAt) < 1.7 && abs(point.z) < hallwayWidth * 0.5
-    }
-
-    func inChaseCrouchZone(_ point: SIMD3<Float>) -> Bool {
-        for zone in chaseCrouchZones {
-            if abs(point.x - zone.x) < zone.half { return true }
-        }
-        return false
+        abs(point.x - lavaAt) < 1.5 && abs(point.z) < hallwayWidth * 0.5
     }
 
     func closeChaseDoor(completion: (() -> Void)? = nil) {
@@ -553,6 +558,7 @@ final class GameWorld {
         light.light?.attenuationEndDistance = 220
         light.position = pos
         metalRoomRoot.addChildNode(light)
+        hallLights.append(light)
     }
 
     func enterMetalRoom() {
@@ -962,13 +968,35 @@ final class GameWorld {
     func tryTakeFlashlight(at point: SIMD3<Float>) -> Bool {
         guard secretHouseInside, !flashlightTaken else { return false }
         let worldPos = flashlightNode.presentation.worldPosition
-        if simd_length(SIMD2<Float>(point.x - worldPos.x, point.z - worldPos.z)) < 1.8 {
-            flashlightTaken = true
-            flashlightNode.isHidden = true
-            player.boostFlashlight()
+        if simd_length(SIMD2<Float>(point.x - worldPos.x, point.z - worldPos.z)) < 3 {
+            giveFlashlight()
             return true
         }
         return false
+    }
+
+    func giveFlashlight() {
+        flashlightTaken = true
+        flashlightNode.isHidden = true
+    }
+
+    /// Dark levels are dim. The picked-up flashlight lights them back up.
+    func setDarkLevel(_ dark: Bool) {
+        let lit = dark && flashlightTaken
+        ambientLight.light?.intensity = dark ? (lit ? 420 : 70) : 240
+        moonLight.light?.intensity = dark ? (lit ? 300 : 90) : 420
+        for hall in hallLights {
+            hall.light?.intensity = lit ? 500 : 160
+            hall.light?.attenuationEndDistance = lit ? 40 : 14
+        }
+        player.setFlashlightMode(dark: dark, powered: lit)
+        if dark {
+            scene.fogStartDistance = lit ? 50 : 8
+            scene.fogEndDistance = lit ? 220 : 40
+        } else if !inMetalRoom {
+            scene.fogStartDistance = 40
+            scene.fogEndDistance = 280
+        }
     }
 
     private func placeHoleCodePads() {
@@ -1024,7 +1052,7 @@ final class GameWorld {
         flashlightTaken = false
         flashlightNode.isHidden = false
         secretHouseInside = false
-        player.resetFlashlight()
+        setDarkLevel(false)
     }
 
     // MARK: Collision
@@ -1087,15 +1115,18 @@ final class GameWorld {
             return false
         }
 
-        if secretHouseInside {
-            return secretHouseBlocks(x: x, z: z)
-        }
-        if nearSecretWall(SIMD3<Float>(x, 0, z)) {
-            return false
-        }
-        if abs(x - secretHousePos.x) < secretHouseHalf &&
-            abs(z - secretHousePos.z) < secretHouseHalf {
-            return true
+        let inVillage = endAreaActive == .none && giantHouseRoot?.isHidden != false
+        if inVillage {
+            if secretHouseInside {
+                return secretHouseBlocks(x: x, z: z)
+            }
+            if nearSecretWall(SIMD3<Float>(x, 0, z)) {
+                return false
+            }
+            if abs(x - secretHousePos.x) < secretHouseHalf &&
+                abs(z - secretHousePos.z) < secretHouseHalf {
+                return true
+            }
         }
 
         if endAreaActive == .zigzag {
@@ -1119,16 +1150,11 @@ final class GameWorld {
                 }
             }
             if endAreaActive == .boss {
-                if abs(x - bossArenaOrigin.x) > 28 { return true }
-                // Allow the outside porch (door + elevator) past +Z.
-                let maxZ: Float = caveElevatorOpen ? 38 : (caveDoorClosed ? 34 : 28)
-                if z > bossArenaOrigin.z + maxZ || z < bossArenaOrigin.z - 28 {
-                    return true
-                }
-                if caveDoorClosed {
-                    let door = SIMD3<Float>(bossArenaOrigin.x, 0, bossArenaOrigin.z + 22)
-                    if abs(x - door.x) < 2.5 && abs(z - door.z) < 1.2 { return true }
-                }
+                let d = bossArenaOrigin.z - z
+                let offset = abs(x - bossArenaOrigin.x)
+                let roomStart = bossStep * 5 - 4
+                let half: Float = d > roomStart ? 4.2 : bossHalfWidth - 0.5
+                if offset > half || d < -12 || d > bossGateLimit { return true }
             }
             return false
         }
@@ -1354,55 +1380,9 @@ final class GameWorld {
             houseLockers.append(locker)
         }
 
-        // House lights + switches. Escape needs every light turned off.
-        houseLights.removeAll()
-        houseLightSwitches.removeAll()
-        let lightSpots: [SIMD3<Float>] = [
-            SIMD3(0, 6, 0), SIMD3(-80, 6, -120), SIMD3(200, 6, 100), SIMD3(-220, 6, 180)
-        ]
-        for (i, spot) in lightSpots.enumerated() {
-            let lamp = SCNNode()
-            lamp.light = SCNLight()
-            lamp.light?.type = .omni
-            lamp.light?.color = UIColor(red: 1.0, green: 0.92, blue: 0.7, alpha: 1)
-            lamp.light?.intensity = 900
-            lamp.light?.attenuationEndDistance = 80
-            lamp.position = SCNVector3(spot.x, spot.y, spot.z)
-            lamp.name = "houseLight\(i)"
-            root.addChildNode(lamp)
-            houseLights.append(lamp)
-
-            let sw = LegoBuilder.brick(width: 0.35, height: 0.7, length: 0.18,
-                                       color: UIColor(red: 0.9, green: 0.85, blue: 0.3, alpha: 1),
-                                       emission: UIColor(red: 0.4, green: 0.35, blue: 0.05, alpha: 1))
-            sw.position = SCNVector3(spot.x + 3, 1.2, spot.z + 3)
-            sw.name = "lightSwitch\(i)"
-            root.addChildNode(sw)
-            houseLightSwitches.append(sw)
-        }
-        giantLightsOff = false
-
         root.isHidden = true
         root.name = "giantHouse"
         scene.rootNode.addChildNode(root)
-    }
-
-    func tryToggleNearestLight(at point: SIMD3<Float>) -> Bool {
-        guard giantHouseRoot?.isHidden == false else { return false }
-        for (i, sw) in houseLightSwitches.enumerated() {
-            let p = sw.presentation.worldPosition
-            if simd_length(SIMD2<Float>(point.x - p.x, point.z - p.z)) < 2.4 {
-                let light = houseLights[i]
-                let on = (light.light?.intensity ?? 0) > 1
-                light.light?.intensity = on ? 0 : 900
-                sw.geometry?.firstMaterial?.emission.contents = on
-                    ? UIColor.black
-                    : UIColor(red: 0.4, green: 0.35, blue: 0.05, alpha: 1)
-                giantLightsOff = houseLights.allSatisfy { ($0.light?.intensity ?? 0) < 1 }
-                return true
-            }
-        }
-        return false
     }
 
     private var giantHouseRoot: SCNNode? {
@@ -1416,8 +1396,6 @@ final class GameWorld {
         if show {
             hasKey = false
             lockedDoorOpen = false
-            giantLightsOff = false
-            for light in houseLights { light.light?.intensity = 900 }
             keyNode.isHidden = false
             lockedRoomLever.isHidden = false
             tunnelLever.isHidden = false
@@ -1668,62 +1646,89 @@ final class GameWorld {
         bossRoot.simdPosition = bossArenaOrigin
         scene.rootNode.addChildNode(bossRoot)
 
-        let mat = SCNMaterial()
-        mat.diffuse.contents = UIColor(white: 0.22, alpha: 1)
-        mat.emission.contents = UIColor(white: 0.05, alpha: 1)
-
-        let floor = SCNBox(width: 50, height: 0.5, length: 50, chamferRadius: 0)
-        floor.materials = [mat]
-        let floorNode = SCNNode(geometry: floor)
-        floorNode.position = SCNVector3(0, 0.1, 0)
-        bossRoot.addChildNode(floorNode)
-
-        // Arena walls
-        for (dx, dz, w, l) in [
-            (Float(0), Float(-24), Float(50), Float(1.5)),
-            (Float(0), Float(24), Float(50), Float(1.5)),
-            (Float(-24), Float(0), Float(1.5), Float(50)),
-            (Float(24), Float(0), Float(1.5), Float(50))
-        ] as [(Float, Float, Float, Float)] {
-            let box = SCNBox(width: CGFloat(w), height: 10, length: CGFloat(l), chamferRadius: 0)
-            box.materials = [mat]
-            let n = SCNNode(geometry: box)
-            n.position = SCNVector3(dx, 5, dz)
+        func box(_ w: Float, _ h: Float, _ l: Float, _ x: Float, _ y: Float, _ d: Float,
+                 _ color: UIColor, glow: UIColor = UIColor(white: 0.05, alpha: 1)) -> SCNNode {
+            let g = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(l), chamferRadius: 0)
+            let m = SCNMaterial()
+            m.diffuse.contents = color
+            m.emission.contents = glow
+            g.materials = [m]
+            let n = SCNNode(geometry: g)
+            n.position = SCNVector3(x, y, -d)
             bossRoot.addChildNode(n)
+            return n
         }
 
-        // Head-cutting machine
-        headMachineRoot = SCNNode()
-        let base = LegoBuilder.brick(width: 3, height: 1, length: 3,
-                                     color: UIColor(white: 0.3, alpha: 1),
-                                     emission: UIColor(red: 0.5, green: 0.1, blue: 0.1, alpha: 1))
-        headMachineRoot.addChildNode(base)
-        let blade = LegoBuilder.brick(width: 0.3, height: 2.5, length: 1.2,
-                                      color: UIColor(white: 0.7, alpha: 1),
-                                      emission: UIColor(white: 0.3, alpha: 1))
-        blade.position = SCNVector3(0, 2, 0)
-        blade.name = "blade"
-        headMachineRoot.addChildNode(blade)
-        headMachineRoot.position = SCNVector3(8, 0, 0)
-        bossRoot.addChildNode(headMachineRoot)
+        let rock = UIColor(red: 0.2, green: 0.18, blue: 0.24, alpha: 1)
+        let width = bossHalfWidth * 2
+        let roomStart = bossStep * 5 - 4
+        let len = roomStart + 14
+        let mid = (roomStart - 14) * 0.5
+        _ = box(width + 1, 0.4, len, 0, -0.2, mid, rock)
+        _ = box(width + 1, 0.4, len, 0, 7, mid, rock)
+        for side: Float in [-1, 1] {
+            _ = box(0.6, 7, len, side * (bossHalfWidth + 0.3), 3.5, mid, rock)
+        }
+        _ = box(width, 7, 0.6, 0, 3.5, -13.5, rock)
 
-        // Cave exit metal door (close from outside after 4 freeze+cuts)
-        let door = Props.metalDoor()
-        caveDoorRoot = door.root
-        caveDoorPanel = door.doorPanel
-        caveDoorRoot.position = SCNVector3(0, 0, 22)
-        caveDoorPanel.position = SCNVector3(3.6, 2.4, 0) // open until sealed
-        bossRoot.addChildNode(caveDoorRoot)
-        caveDoorClosed = false
+        // Ceiling lamps along the hallway.
+        for d in stride(from: Float(0), through: roomStart, by: 15) {
+            _ = box(1.2, 0.2, 1.2, 0, 6.7, d, .green, glow: UIColor(red: 0.3, green: 1, blue: 0.3, alpha: 1))
+            let lamp = SCNNode()
+            lamp.light = SCNLight()
+            lamp.light?.type = .omni
+            lamp.light?.color = UIColor(red: 0.7, green: 1, blue: 0.7, alpha: 1)
+            lamp.light?.intensity = 300
+            lamp.light?.attenuationEndDistance = 18
+            lamp.position = SCNVector3(0, 6, -d)
+            bossRoot.addChildNode(lamp)
+        }
 
-        // Escape elevator outside / at edge
+        // Gates that only open once GLYTCHER is frozen and cut.
+        for i in 1...2 {
+            let gate = box(width, 7, 0.4, 0, 3.5, bossStep * Float(i) + 9.6,
+                           UIColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1),
+                           glow: UIColor(red: 0.05, green: 0.2, blue: 0.4, alpha: 1))
+            bossGates.append(gate)
+        }
+
+        let lava = Props.lavaPool(width: width, length: 4.4)
+        lava.position = SCNVector3(0, 0.02, -bossStep * 3)
+        bossRoot.addChildNode(lava)
+        let water = box(width, 0.2, 4.4, 0, 0.02, bossStep * 4,
+                        UIColor(red: 0.1, green: 0.4, blue: 1.0, alpha: 1),
+                        glow: UIColor(red: 0.2, green: 0.6, blue: 1.0, alpha: 1))
+        water.runAction(SCNAction.repeatForever(SCNAction.sequence([
+            SCNAction.fadeOpacity(to: 0.6, duration: 0.12),
+            SCNAction.fadeOpacity(to: 1, duration: 0.12)
+        ])))
+
+        // Little room with the escape elevator.
+        let metal = UIColor(white: 0.45, alpha: 1)
+        let roomDepth: Float = 12
+        let roomMid = roomStart + roomDepth * 0.5
+        _ = box(10, 0.4, roomDepth, 0, -0.2, roomMid, metal)
+        _ = box(10, 0.4, roomDepth, 0, 7, roomMid, metal)
+        _ = box(10, 7, 0.6, 0, 3.5, roomStart + roomDepth, metal)
+        for side: Float in [-1, 1] {
+            _ = box(0.6, 7, roomDepth, side * 5, 3.5, roomMid, metal)
+            _ = box(2, 7, 0.6, side * 4, 3.5, roomStart, metal)
+        }
         let elev = Props.choiceDoor(labelColor: UIColor(red: 0.3, green: 1, blue: 0.6, alpha: 1))
         caveElevatorRoot = elev.root
-        caveElevatorRoot.position = SCNVector3(0, 0, 30)
-        elev.doorPanel.position = SCNVector3(0, 2.4, 0)
-        caveElevatorRoot.isHidden = true
+        caveElevatorRoot.position = SCNVector3(0, 0, -(bossStep * 5 + 2))
         bossRoot.addChildNode(caveElevatorRoot)
-        caveElevatorOpen = false
+        _ = box(3, 6.6, 0.2, 0, 3.3, bossStep * 5 + 3,
+                UIColor(red: 0.3, green: 1, blue: 0.6, alpha: 1),
+                glow: UIColor(red: 0.1, green: 0.5, blue: 0.25, alpha: 1))
+    }
+
+    func inBossLava(_ point: SIMD3<Float>) -> Bool {
+        abs(bossDistance(point) - bossStep * 3) < 1.9 && point.y < 0.5
+    }
+
+    func inBossWater(_ point: SIMD3<Float>) -> Bool {
+        abs(bossDistance(point) - bossStep * 4) < 1.9 && point.y < 0.5
     }
 
     func showEndArea(_ area: EndArea) {
@@ -1767,46 +1772,5 @@ final class GameWorld {
 
     func zigzagExitReached(_ point: SIMD3<Float>) -> Bool {
         abs(point.x - zigzagEndPos.x) < 4 && abs(point.z - zigzagEndPos.z) < 4
-    }
-
-    func runHeadMachine() {
-        if let blade = headMachineRoot.childNode(withName: "blade", recursively: false) {
-            blade.runAction(SCNAction.sequence([
-                SCNAction.moveBy(x: 0, y: -1.2, z: 0, duration: 0.25),
-                SCNAction.moveBy(x: 0, y: 1.2, z: 0, duration: 0.25)
-            ]))
-        }
-        glytcher.cutHead()
-    }
-
-    func closeCaveDoor(completion: (() -> Void)? = nil) {
-        caveDoorClosed = true
-        let close = SCNAction.move(to: SCNVector3(0, 2.4, 0), duration: 0.45)
-        caveDoorPanel.runAction(close) {
-            DispatchQueue.main.async { completion?() }
-        }
-    }
-
-    func openCaveElevator() {
-        caveElevatorOpen = true
-        caveElevatorRoot.isHidden = false
-        caveElevatorRoot.enumerateChildNodes { node, _ in
-            if let box = node.geometry as? SCNBox, abs(box.width - 3.2) < 0.01 {
-                node.runAction(SCNAction.move(to: SCNVector3(3.6, 2.4, 0), duration: 0.5))
-            }
-        }
-    }
-
-    var caveElevatorWorldPos: SIMD3<Float> {
-        SIMD3<Float>(bossArenaOrigin.x, 0, bossArenaOrigin.z + 30)
-    }
-
-    var caveDoorOutsidePos: SIMD3<Float> {
-        SIMD3<Float>(bossArenaOrigin.x, 0, bossArenaOrigin.z + 26)
-    }
-
-    func nearCaveDoorOutside(_ point: SIMD3<Float>) -> Bool {
-        simd_length(SIMD2<Float>(point.x - caveDoorOutsidePos.x,
-                                 point.z - caveDoorOutsidePos.z)) < 4
     }
 }

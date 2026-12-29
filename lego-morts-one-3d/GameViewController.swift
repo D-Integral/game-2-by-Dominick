@@ -37,6 +37,9 @@ final class GameViewController: UIViewController {
     private let messageLabel = UILabel()
     private let hintLabel = UILabel()
     private let interactLabel = UILabel()
+    private let inventoryView = UIView()
+    private let inventoryLabel = UILabel()
+    private let inventorySlot = UIImageView()
     private let crosshair = UIView()
     private let joyBase = UIView()
     private let joyKnob = UIView()
@@ -77,12 +80,18 @@ final class GameViewController: UIViewController {
             break
         case "intro":
             beginNewGame()
-        case "house", "secret", "inside", "hole", "chase", "red", "corpse", "son":
+        case "house", "secret", "inside", "hole", "chase", "chaseLit", "red", "corpse", "son", "sonLit":
             menuView?.removeFromSuperview()
             menuView = nil
-            let raw = (args[i + 1] == "hole" || args[i + 1] == "chase") ? 2 : 0
-            startGameplay(at: raw, quiet: true)
-            director.prepareFeatureScreenshot(args[i + 1])
+            let name = args[i + 1]
+            let raw = name == "sonLit" ? 3 : (name == "hole" || name.hasPrefix("chase") ? 2 : 0)
+            startGameplay(at: raw, quiet: true, flashlight: name == "sonLit")
+            director.prepareFeatureScreenshot(name)
+        case "win":
+            menuView?.removeFromSuperview()
+            menuView = nil
+            startGameplay(at: 0, quiet: true)
+            playWinBlackout()
         default:
             guard let raw = Int(args[i + 1]) else { return }
             menuView?.removeFromSuperview()
@@ -132,6 +141,23 @@ final class GameViewController: UIViewController {
         }
         director.onBloodDamage = { [weak self] health in
             Self.onMain { self?.flashBloodMarks(health: health) }
+        }
+        director.onClearBlood = { [weak self] in
+            Self.onMain {
+                self?.bloodOverlay.layer.removeAllAnimations()
+                self?.bloodOverlay.isHidden = true
+            }
+        }
+        director.onInventory = { [weak self] hasFlashlight in
+            Self.onMain { self?.updateInventory(hasFlashlight: hasFlashlight) }
+        }
+        director.onFlashlightTaken = {
+            Self.onMain {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-AppStoreScreenshot") { return }
+                #endif
+                SaveGameStore.saveFlashlight()
+            }
         }
         director.onInteractHint = { [weak self] text in
             Self.onMain {
@@ -196,10 +222,41 @@ final class GameViewController: UIViewController {
         interactLabel.font = .systemFont(ofSize: 16, weight: .bold)
         interactLabel.textColor = UIColor(red: 0.5, green: 1.0, blue: 0.7, alpha: 1)
         interactLabel.textAlignment = .center
+        interactLabel.numberOfLines = 0
         interactLabel.isHidden = true
         styleShadow(interactLabel)
         interactLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(interactLabel)
+
+        inventoryView.backgroundColor = UIColor(white: 0, alpha: 0.55)
+        inventoryView.layer.cornerRadius = 10
+        inventoryView.layer.borderWidth = 1
+        inventoryView.layer.borderColor = UIColor(white: 1, alpha: 0.3).cgColor
+        inventoryView.isUserInteractionEnabled = false
+        inventoryView.accessibilityIdentifier = "inventory"
+        inventoryView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(inventoryView)
+        inventorySlot.contentMode = .scaleAspectFit
+        inventorySlot.image = UIImage(systemName: "flashlight.on.fill")
+        inventoryLabel.font = .systemFont(ofSize: 12, weight: .bold)
+        inventoryLabel.textColor = .white
+        inventoryLabel.numberOfLines = 2
+        let invStack = UIStackView(arrangedSubviews: [inventorySlot, inventoryLabel])
+        invStack.spacing = 8
+        invStack.alignment = .center
+        invStack.translatesAutoresizingMaskIntoConstraints = false
+        inventoryView.addSubview(invStack)
+        NSLayoutConstraint.activate([
+            inventorySlot.widthAnchor.constraint(equalToConstant: 22),
+            inventorySlot.heightAnchor.constraint(equalToConstant: 26),
+            invStack.topAnchor.constraint(equalTo: inventoryView.topAnchor, constant: 6),
+            invStack.bottomAnchor.constraint(equalTo: inventoryView.bottomAnchor, constant: -6),
+            invStack.leadingAnchor.constraint(equalTo: inventoryView.leadingAnchor, constant: 10),
+            invStack.trailingAnchor.constraint(equalTo: inventoryView.trailingAnchor, constant: -10),
+            inventoryView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            inventoryView.topAnchor.constraint(equalTo: hudLabel.bottomAnchor, constant: 10)
+        ])
+        updateInventory(hasFlashlight: false)
 
         crosshair.backgroundColor = UIColor(white: 1, alpha: 0.6)
         crosshair.frame = CGRect(x: 0, y: 0, width: 6, height: 6)
@@ -295,6 +352,7 @@ final class GameViewController: UIViewController {
 
             interactLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             interactLabel.bottomAnchor.constraint(equalTo: hintLabel.topAnchor, constant: -10),
+            interactLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32),
 
             hintLabel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
             hintLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
@@ -354,9 +412,9 @@ final class GameViewController: UIViewController {
             crouchButton.trailingAnchor.constraint(equalTo: jumpButton.trailingAnchor),
             crouchButton.bottomAnchor.constraint(equalTo: jumpButton.topAnchor, constant: -10),
             freezeButton.trailingAnchor.constraint(equalTo: jumpButton.trailingAnchor),
-            freezeButton.bottomAnchor.constraint(equalTo: crouchButton.topAnchor, constant: -10),
+            freezeButton.bottomAnchor.constraint(equalTo: jumpButton.bottomAnchor),
             cutButton.trailingAnchor.constraint(equalTo: jumpButton.trailingAnchor),
-            cutButton.bottomAnchor.constraint(equalTo: freezeButton.topAnchor, constant: -10)
+            cutButton.bottomAnchor.constraint(equalTo: jumpButton.bottomAnchor)
         ])
     }
 
@@ -370,7 +428,13 @@ final class GameViewController: UIViewController {
         hudLabel.isHidden = hidden
         hintLabel.isHidden = hidden
         crosshair.isHidden = hidden
+        inventoryView.isHidden = hidden
         interactLabel.isHidden = hidden || interactLabel.text == nil
+    }
+
+    private func updateInventory(hasFlashlight: Bool) {
+        inventorySlot.tintColor = hasFlashlight ? .systemYellow : UIColor(white: 0.4, alpha: 1)
+        inventoryLabel.text = L10n.tr("hud.inventory") + "\n" + L10n.tr(hasFlashlight ? "item.flashlight" : "item.empty")
     }
 
     // MARK: Menu / intro / cutscenes
@@ -402,13 +466,13 @@ final class GameViewController: UIViewController {
         menuView?.removeFromSuperview()
         menuView = nil
         SaveGameStore.setActive(id: slot.id)
-        startGameplay(at: slot.objectiveRaw)
+        startGameplay(at: slot.objectiveRaw, flashlight: slot.flashlight == true)
     }
 
-    private func startGameplay(at objectiveRaw: Int?, quiet: Bool = false) {
+    private func startGameplay(at objectiveRaw: Int?, quiet: Bool = false, flashlight: Bool = false) {
         gameStarted = true
         setGameplayHUDHidden(false)
-        director.start(at: objectiveRaw)
+        director.start(at: objectiveRaw, flashlight: flashlight)
         if !quiet {
             if objectiveRaw != nil {
                 showMessage(L10n.tr("hud.continue"))
@@ -427,6 +491,10 @@ final class GameViewController: UIViewController {
     private func playIntro(completion: @escaping () -> Void) {
         let red = UIColor(red: 0.25, green: 0, blue: 0, alpha: 1)
         cutscenes.play(on: view, beats: [
+            .init(title: L10n.tr("intro.expert.title"),
+                  body: L10n.tr("intro.expert.body"),
+                  duration: 7.0,
+                  background: UIColor(red: 0.04, green: 0.04, blue: 0.06, alpha: 1)),
             .init(title: L10n.tr("intro.city.title"),
                   body: L10n.tr("intro.city.body"),
                   duration: 4.5,
@@ -606,6 +674,12 @@ final class GameViewController: UIViewController {
         case .timeout:
             jumpscareLabel.text = L10n.tr("scare.timeout")
             playRedEatKill()
+        case .lava:
+            jumpscareView.backgroundColor = UIColor(red: 0.9, green: 0.25, blue: 0, alpha: 0.55)
+            jumpscareLabel.text = L10n.tr("scare.lava")
+        case .damage:
+            jumpscareView.backgroundColor = UIColor(red: 0.4, green: 0, blue: 0, alpha: 0.6)
+            jumpscareLabel.text = L10n.tr("scare.damage")
         }
         jumpscareView.alpha = 0
         jumpscareView.isHidden = false
@@ -681,6 +755,8 @@ final class GameViewController: UIViewController {
 
     private func showDeath() {
         resetInput()
+        bloodOverlay.layer.removeAllAnimations()
+        bloodOverlay.isHidden = true
         deathView.alpha = 0
         deathView.isHidden = false
         UIView.animate(withDuration: 0.4) { self.deathView.alpha = 1 }
@@ -688,18 +764,28 @@ final class GameViewController: UIViewController {
 
     private func playWinBlackout() {
         resetInput()
-        blackoutLabel.text = ""
+        setGameplayHUDHidden(true)
+        blackoutLabel.text = L10n.tr("hud.win_black")
+        blackoutLabel.font = .systemFont(ofSize: 21, weight: .heavy)
+        blackoutLabel.isUserInteractionEnabled = false
         blackoutView.alpha = 0
         blackoutView.isHidden = false
-        UIView.animate(withDuration: 0.8, animations: {
-            self.blackoutView.alpha = 1
-        }, completion: { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                _ = SaveGameStore.createNewGame()
-                self.director.restart()
-                self.blackoutView.isHidden = true
-            }
-        })
+        view.bringSubviewToFront(blackoutView)
+        UIView.animate(withDuration: 0.8) { self.blackoutView.alpha = 1 }
+        let tap = UITapGestureRecognizer(target: self, action: #selector(finishWinBlackout))
+        blackoutView.gestureRecognizers?.forEach { blackoutView.removeGestureRecognizer($0) }
+        blackoutView.addGestureRecognizer(tap)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 16) { [weak self] in
+            self?.finishWinBlackout()
+        }
+    }
+
+    @objc private func finishWinBlackout() {
+        guard !blackoutView.isHidden, director.objective == .won else { return }
+        blackoutView.isHidden = true
+        setGameplayHUDHidden(false)
+        _ = SaveGameStore.createNewGame()
+        director.restart()
     }
 
     private func flashBloodMarks(health: Int) {
@@ -717,11 +803,10 @@ final class GameViewController: UIViewController {
             blot.layer.cornerRadius = 40
             bloodOverlay.addSubview(blot)
         }
+        bloodOverlay.layer.removeAllAnimations()
         bloodOverlay.alpha = 1
-        UIView.animate(withDuration: 1.4, delay: 0.4, options: [], animations: {
-            self.bloodOverlay.alpha = health <= 1 ? 0.55 : 0
-        }, completion: { _ in
-            if health > 1 { self.bloodOverlay.isHidden = true }
+        UIView.animate(withDuration: 1.4, delay: 0.4, options: [.beginFromCurrentState], animations: {
+            self.bloodOverlay.alpha = health <= 1 ? 0.55 : 0.3
         })
     }
 

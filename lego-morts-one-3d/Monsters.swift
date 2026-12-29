@@ -360,6 +360,8 @@ final class Glytcher: Chaser {
 
     func resetBoss() {
         headCut = false
+        node.removeAllActions()
+        node.opacity = 1
         setFrozen(false)
         headNode.removeAllActions()
         headNode.opacity = 1

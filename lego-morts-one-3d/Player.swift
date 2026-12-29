@@ -51,20 +51,27 @@ final class Player {
         cameraNode.addChildNode(flash)
     }
 
-    private(set) var hasStrongFlashlight = false
+    private var beamIntensity: CGFloat = 1500
 
-    func boostFlashlight() {
-        hasStrongFlashlight = true
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.intensity = 2800
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.attenuationEndDistance = 110
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.spotOuterAngle = 80
-    }
-
-    func resetFlashlight() {
-        hasStrongFlashlight = false
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.intensity = isHiding ? 120 : 1500
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.attenuationEndDistance = 70
-        cameraNode.childNode(withName: "flashlight", recursively: false)?.light?.spotOuterAngle = 68
+    func setFlashlightMode(dark: Bool, powered: Bool) {
+        guard let beam = cameraNode.childNode(withName: "flashlight", recursively: false)?.light else { return }
+        if powered {
+            beamIntensity = 4000
+            beam.attenuationEndDistance = 140
+            beam.spotInnerAngle = 50
+            beam.spotOuterAngle = 110
+        } else if dark {
+            beamIntensity = 350
+            beam.attenuationEndDistance = 16
+            beam.spotInnerAngle = 10
+            beam.spotOuterAngle = 35
+        } else {
+            beamIntensity = 1500
+            beam.attenuationEndDistance = 70
+            beam.spotInnerAngle = 30
+            beam.spotOuterAngle = 68
+        }
+        beam.intensity = isHiding ? 120 : beamIntensity
     }
 
     /// Turn the view from a finger drag (in screen points). Works while running.
@@ -176,7 +183,7 @@ final class Player {
         // Dim the flashlight when hiding in a locker.
         cameraNode.childNodes.forEach { child in
             if child.light != nil {
-                child.light?.intensity = hidden ? 120 : (hasStrongFlashlight ? 2800 : 1500)
+                child.light?.intensity = hidden ? 120 : beamIntensity
             }
         }
     }

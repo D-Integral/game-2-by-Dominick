@@ -446,11 +446,12 @@ enum Props {
     }
 
     static func woodenBar() -> SCNNode {
-        let bar = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 4.2))
+        let bar = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 4.8))
         let mat = SCNMaterial()
-        mat.diffuse.contents = UIColor(red: 0.4, green: 0.25, blue: 0.1, alpha: 1)
+        mat.diffuse.contents = UIColor(red: 0.55, green: 0.35, blue: 0.15, alpha: 1)
+        mat.emission.contents = UIColor(red: 0.16, green: 0.09, blue: 0.03, alpha: 1)
         bar.geometry?.materials = [mat]
-        bar.eulerAngles = SCNVector3(0, 0, Float.pi / 2)
+        bar.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
         return bar
     }
 

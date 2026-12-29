@@ -16,7 +16,7 @@
 "hud.controls" = "Left finger: run   •   Right finger: look (works while running)";
 "hud.death" = "It's not your time. Get up";
 "hud.win" = "YOU ESCAPED!\n\nYou sealed GLYTCHER in the cave\nand rode the elevator out.\n\nTap to play again";
-"hud.win_black" = "You escaped.";
+"hud.win_black" = "To Be Continued.\n\nVillage Deads.\nChapter 1.\n\nPrepare for Chapter 2.\nDon't be too confident in Chapter 2 because you can't take rest there.\n\nBe careful of Skeleton";
 "hud.continue" = "Continue — same objective.";
 "hud.continue_restore" = "Continue — back to your objective.";
 "hud.start_hint" = "Left = run. Right = look. GOD RED chase: look back!";
@@ -66,27 +66,27 @@
 "cut.water.title" = "ELECTRIFIED WATER";
 "cut.water.body" = "Run the path. Jump the gaps — ten times.\nTouch the water and you die.\nGLYTCHER is hunting.";
 "cut.boss.title" = "BOSS FIGHT";
-"cut.boss.body" = "GLYTCHER again.\nFreeze him. Cut him.\nFour times — he still lives.";
-"cut.seal.title" = "SEAL THE CAVE";
-"cut.seal.body" = "Use the machine. Cut his head.\nThen close the metal door outside.\nThe elevator is your only escape.";
+"cut.boss.body" = "GLYTCHER again.\nRun down the long hallway.\nFreeze him and cut him.";
+"cut.seal.title" = "THE HALLWAY";
+"cut.seal.body" = "Jump over the lava and the electric water.\nReach the elevator to escape.";
 
 /* Objectives */
 "obj1" = "OBJECTIVE 1\nCollect 20 metals";
 "obj2" = "OBJECTIVE 2\nBring metal to the METAL house — 35 total";
-"obj3" = "OBJECTIVE 3\nEnter the hole code, ride the train, then escape GOD RED";
+"obj3" = "OBJECTIVE 3\nGet the code and the flashlight, ride the train, then escape GOD RED";
 "obj3.run" = "OBJECTIVE 3\nGOD RED chase — jump, choose the right path, crouch";
 "obj4" = "OBJECTIVE 4\nGiant house — 3 levers, hide from SONNELVES\nThen escape via the little metal room";
 "obj5" = "OBJECTIVE 5\nEscape the village in 2:30 — or die";
 "obj6" = "OBJECTIVE 6\nHouse chase — SONNELVES speed 18\nLeft/right ×10 — crouch & jump!";
 "obj7" = "OBJECTIVE 7\nGLYTCHER cave — run, then jump ×10\nWater gaps kill!";
-"obj8" = "OBJECTIVE 8\nBOSS — freeze & cut GLYTCHER 4 times\nThen seal the door & elevator";
+"obj8" = "OBJECTIVE 8\nBOSS — run down the hallway,\nstop GLYTCHER and reach the elevator";
 "obj8.seal" = "OBJECTIVE 8\nSeal the cave door — then take the elevator";
 
 /* Messages */
 "msg.frozen" = "GLYTCHER frozen!";
 "msg.thaws" = "GLYTCHER thaws!";
 "msg.freeze_first" = "Freeze GLYTCHER first!";
-"msg.cut" = "Cut! (%d/4) — he is still alive...";
+"msg.cut" = "Cut! (%d/2) Run!";
 "msg.close_door" = "Now close the metal door OUTSIDE the cave!";
 "msg.fall_look" = "You fall... looking up...";
 "msg.red_behind" = "GOD RED is behind you — RUN!";
@@ -163,7 +163,7 @@
 "hint.zigzag" = "Zigzag left/right — Jump & Crouch buttons";
 "hint.cave" = "Run the pads — JUMP the water gaps!";
 "hint.seal" = "Seal the door outside, then elevator";
-"hint.boss" = "Freeze button, then Cut button (×4)";
+"hint.boss" = "Freeze and cut him at each gate";
 "hint.gate" = "Close the metal gate";
 "hint.metal_house" = "Find the shiny METAL house";
 
@@ -181,7 +181,7 @@
 "save.unknown" = "Unknown objective";
 
 /* New village / chase / death */
-"hud.hole_code" = "Hole code: %d / %d\nred, green, blue, black";
+"hud.hole_code" = "Hole code: %d / %d\nred, green, blue, black\nFlashlight needed in inventory";
 "hud.train_hole" = "Ride the little train into the hole";
 "hud.chase" = "RUN — jump lava, right path, crouch%@";
 "hud.chase_start" = "GOD RED is chasing — JUMP the lava!";
@@ -190,18 +190,34 @@
 "hud.sealed_door" = "The metal door holds. GOD RED cannot break it.";
 "hint.hole_code" = "Tap a color pad: red, green, blue, black";
 "hint.flashlight" = "Tap to take the flashlight";
-"hint.lights" = "Turn off every light before you escape";
 "msg.secret_inside" = "You stepped through the wall.";
-"msg.flashlight" = "Flashlight on — you can see better.";
+"msg.flashlight" = "Flashlight added to your inventory!";
 "msg.code_ok" = "Code: %@";
 "msg.code_bad" = "Wrong color. Start the code again.";
 "msg.train" = "The little train is coming.";
 "msg.hang_bar" = "You hang on the bar — rocks hit your fingers!";
 "msg.minecart" = "You fell into the mine cart!";
 "msg.door_holds" = "The metal door closes. GOD RED cannot break it.";
-"msg.blood_damage" = "Blood on the screen — you took damage!";
-"msg.lights_on" = "Turn off the lights before you escape.";
-"msg.lights_off" = "All lights are off. Escape now!";
-"msg.light_toggled" = "Light switched.";
+"msg.blood_damage" = "Ouch! Barrier hit %d / %d";
 "msg.secret_leave" = "You stepped back through the wall.";
 "wall.dont_enter" = "Don't enter this wall";
+"hud.hits" = "Barrier hits: %d / %d";
+"scare.lava" = "YOU FELL INTO\nTHE LAVA";
+"scare.damage" = "YOU HIT\n3 BARRIERS";
+"intro.expert.title" = "VILLAGE DEADS";
+"intro.expert.body" = "You are an expert from the village.\nYou left the village 10 years ago.\nBut you have come back when everyone disappeared.";
+"hud.inventory" = "INVENTORY";
+"item.flashlight" = "Flashlight";
+"item.empty" = "Empty";
+"hud.need_flashlight" = "Code done! Find the flashlight in the blue house.";
+"hint.find_flashlight" = "Follow the light to the blue house";
+"msg.need_flashlight" = "Code accepted. You also need the flashlight in your inventory.";
+"hud.boss_run" = "Run down the hallway!";
+"hud.boss_freeze" = "FREEZE GLYTCHER!";
+"hud.boss_cut" = "Now CUT him!";
+"hud.boss_lava" = "JUMP over the lava!";
+"hud.boss_water" = "JUMP over the electric water!";
+"hud.boss_escape" = "RUN to the elevator!";
+"msg.boss_station" = "Freeze GLYTCHER now!";
+"msg.boss_lava" = "GLYTCHER fell into the lava!";
+"msg.boss_speech" = "GLYTCHER took damage!\n\"You saved no one!\"";

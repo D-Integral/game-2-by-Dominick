@@ -6,7 +6,7 @@
 //  1–5 early game … escape village
 //  6 Sonnelves zigzag house (speed 18, crouch/jump)
 //  7 Glytcher cave — jump over electrified water ×10
-//  8 Glytcher boss — freeze+cut ×4, seal door, elevator win
+//  8 Glytcher boss hallway — freeze+cut ×2, lava, water, elevator
 //
 
 import UIKit
@@ -21,6 +21,8 @@ enum Killer {
     case glitch
     case electric
     case glytcher
+    case lava
+    case damage
 }
 
 final class GameDirector {
@@ -68,10 +70,13 @@ final class GameDirector {
     private var tookWaterLever = false
     private var waitingEscapeDoor = false
 
-    private var bossCycles = 0
+    private enum BossPhase { case run1, fight1, run2, fight2, lava, water, escape }
+    private var bossPhase: BossPhase = .run1
     private var glytcherFrozen = false
-    private var freezeReady = true
-    private var awaitingDoorSeal = false
+    private var freezeTimer: Float = 0
+    private var glytcherStun: Float = 0
+    private var bossWatch: Float = 0
+    private var holeCodeDone = false
 
     private(set) var isDead = false
     private var surviveTimer: Float = 0
@@ -86,8 +91,8 @@ final class GameDirector {
     private var health = 3
     private var hangDone = false
     private var cartTimer: Float = 0
-    private var lavaHit = false
-    private var crouchHit = false
+    private let maxHealth = 3
+    private var barriersHit: Set<Int> = []
 
     private(set) var redChasing = false
     private var sonChasing = false
@@ -119,6 +124,9 @@ final class GameDirector {
     var onSaveProgress: ((Int) -> Void)?
     var onActionButtons: ((ActionButtons) -> Void)?
     var onBloodDamage: ((Int) -> Void)?
+    var onClearBlood: (() -> Void)?
+    var onFlashlightTaken: (() -> Void)?
+    var onInventory: ((Bool) -> Void)?
 
     struct ActionButtons {
         var jump = false
@@ -145,13 +153,16 @@ final class GameDirector {
         self.world = world
     }
 
-    func start(at objectiveRaw: Int? = nil) {
+    func start(at objectiveRaw: Int? = nil, flashlight: Bool = false) {
         isDead = false
         fullReset()
+        if flashlight { world.giveFlashlight() }
         if let raw = objectiveRaw, let saved = Objective(rawValue: raw), saved != .won {
             var mapped = saved
             if saved == .escapeRed { mapped = .escapeVillage }
             if saved == .findFinalLevers || saved == .elevatorEnd { mapped = .sonnelvesZigzag }
+            // Saves made past the hole must already have needed the flashlight.
+            if mapped.rawValue >= Objective.giantHouse.rawValue { world.giveFlashlight() }
             restore(to: mapped)
         } else {
             enter(.collectMetal, playWake: true)
@@ -167,55 +178,134 @@ final class GameDirector {
         world.player.toggleCrouch()
     }
 
+    private var atBossStation: Bool { bossPhase == .fight1 || bossPhase == .fight2 }
+
     func tapFreeze() {
-        guard objective == .glytcherBoss, freezeReady, !awaitingDoorSeal else { return }
-        freezeReady = false
+        guard objective == .glytcherBoss, atBossStation, !glytcherFrozen, !isDead else { return }
         glytcherFrozen = true
+        freezeTimer = 6
+        // Bring him into view so the player can see the freeze and the cut.
+        let d = world.bossDistance(world.player.position)
+        let station = world.bossStep * (bossPhase == .fight1 ? 1 : 2)
+        world.player.place(at: world.bossPos(min(d, station + 1)), yaw: 0)
+        world.glytcher.spawn(at: world.bossPos(min(d, station + 1) + 6.5))
         world.glytcher.setFrozen(true)
+        facePlayer(world.glytcher.node)
         glytcherChasing = false
         onMessage?(L10n.tr("msg.frozen"))
         setActionButtons()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
-            guard let self, self.objective == .glytcherBoss, !self.awaitingDoorSeal else { return }
-            if self.glytcherFrozen {
-                self.glytcherFrozen = false
-                self.world.glytcher.setFrozen(false)
-                self.glytcherChasing = true
-                self.onMessage?(L10n.tr("msg.thaws"))
-            }
-            self.freezeReady = true
-            self.setActionButtons()
-        }
     }
 
     func tapCut() {
-        guard objective == .glytcherBoss, glytcherFrozen, !awaitingDoorSeal else {
-            if objective == .glytcherBoss && !glytcherFrozen {
-                onMessage?(L10n.tr("msg.freeze_first"))
+        guard objective == .glytcherBoss, atBossStation, !isDead else { return }
+        guard glytcherFrozen else {
+            onMessage?(L10n.tr("msg.freeze_first"))
+            return
+        }
+        glytcherFrozen = false
+        world.glytcher.setFrozen(false)
+        world.glytcher.cutHead()
+        world.glytcher.node.runAction(SCNAction.sequence([
+            SCNAction.wait(duration: 1.0),
+            SCNAction.fadeOut(duration: 0.3)
+        ]))
+        let first = bossPhase == .fight1
+        bossPhase = first ? .run2 : .lava
+        world.openBossGate(first ? 0 : 1)
+        glytcherStun = 3
+        glytcherChasing = true
+        onMessage?(L10n.tr("msg.cut", first ? 1 : 2))
+        setActionButtons()
+    }
+
+    private func facePlayer(_ node: SCNNode) {
+        let dir = world.player.position - node.simdPosition
+        node.eulerAngles = SCNVector3(0, atan2(dir.x, dir.z), 0)
+    }
+
+    private func updateBoss(dt: Float) {
+        let p = world.player.position
+        let d = world.bossDistance(p)
+        let step = world.bossStep
+
+        if bossWatch > 0 {
+            bossWatch -= dt
+            if bossWatch <= 0 {
+                bossWatch = 0
+                world.player.setLook(yaw: 0, pitch: 0)
             }
             return
         }
-        bossCycles += 1
-        world.runHeadMachine()
-        onMessage?(L10n.tr("msg.cut", bossCycles))
-        glytcherFrozen = false
-        freezeReady = true
-        world.glytcher.setFrozen(false)
-        if bossCycles >= 4 {
-            awaitingDoorSeal = true
-            glytcherChasing = false
-            world.glytcher.park()
-            onMessage?(L10n.tr("msg.close_door"))
-            showBeam(at: world.caveDoorOutsidePos)
-            onObjective?(L10n.tr("obj8.seal"))
-        } else {
-            glytcherChasing = true
-            // Respawn a still-living Glytcher body
-            world.glytcher.resetBoss()
-            world.glytcher.spawn(at: world.bossArenaOrigin)
+
+        if glytcherFrozen {
+            freezeTimer -= dt
+            if freezeTimer <= 0 {
+                glytcherFrozen = false
+                world.glytcher.setFrozen(false)
+                world.glytcher.spawn(at: world.bossPos(d - 10))
+                glytcherChasing = true
+                catchGrace = 1.5
+                onMessage?(L10n.tr("msg.thaws"))
+                setActionButtons()
+            }
+        } else if glytcherStun > 0 {
+            glytcherStun -= dt
+            if glytcherStun <= 0 {
+                let behind = max(-12, min(world.bossDistance(world.glytcher.node.simdPosition), d - 10))
+                world.glytcher.resetBoss()
+                world.glytcher.spawn(at: world.bossPos(bossPhase == .escape ? d - 8 : behind))
+            }
         }
-        setActionButtons()
-        setHUD(L10n.tr("hud.boss", min(bossCycles, 4)))
+
+        if world.inBossLava(p) { die(killedBy: .lava); return }
+        if world.inBossWater(p) { die(killedBy: .electric); return }
+
+        switch bossPhase {
+        case .run1, .run2:
+            setHUD(L10n.tr("hud.boss_run"))
+            let station = bossPhase == .run1 ? step : step * 2
+            if d >= station {
+                bossPhase = bossPhase == .run1 ? .fight1 : .fight2
+                catchGrace = 4
+                onMessage?(L10n.tr("msg.boss_station"))
+                setActionButtons()
+            }
+        case .fight1, .fight2:
+            setHUD(L10n.tr(glytcherFrozen ? "hud.boss_cut" : "hud.boss_freeze"))
+        case .lava:
+            setHUD(L10n.tr("hud.boss_lava"))
+            if d > step * 3 + 2.5 {
+                bossPhase = .water
+                glytcherFallsInto(step * 3, duration: 2.5)
+                onMessage?(L10n.tr("msg.boss_lava"))
+            }
+        case .water:
+            setHUD(L10n.tr("hud.boss_water"))
+            if d > step * 4 + 2.5 {
+                bossPhase = .escape
+                glytcherFallsInto(step * 4, duration: 1.2)
+                world.glytcher.node.runAction(SCNAction.repeat(SCNAction.sequence([
+                    SCNAction.fadeOpacity(to: 0.2, duration: 0.1),
+                    SCNAction.fadeOpacity(to: 1, duration: 0.1)
+                ]), count: 5))
+                showBeam(at: world.bossPos(step * 5))
+                onMessage?(L10n.tr("msg.boss_speech"))
+            }
+        case .escape:
+            setHUD(L10n.tr("hud.boss_escape"))
+            if d >= step * 5 { win() }
+        }
+    }
+
+    private func glytcherFallsInto(_ d: Float, duration: Float) {
+        world.glytcher.resetBoss()
+        world.glytcher.spawn(at: world.bossPos(d) - SIMD3<Float>(0, 1.2, 0))
+        // Briefly look back so the player sees what happens to him.
+        world.player.setLook(yaw: Float.pi, pitch: -0.1)
+        bossWatch = 1.6
+        facePlayer(world.glytcher.node)
+        glytcherStun = duration
+        glytcherChasing = true
     }
 
     func update(dt: Float, move: SIMD2<Float>) {
@@ -228,12 +318,15 @@ final class GameDirector {
 
         updateHazardVisibility()
 
-        if !world.player.isHiding && roomPhase != .hanging && roomPhase != .mineCart {
+        if bossWatch > 0 {
+            world.player.updateVertical(dt: dt, floorY: 0)
+        } else if !world.player.isHiding && roomPhase != .hanging && roomPhase != .mineCart {
             movePlayer(dt: dt, move: move)
         } else if roomPhase == .mineCart {
             world.player.updateVertical(dt: dt, floorY: world.roomY)
             checkChaseHazards()
         }
+        if isDead { return }
         updateMonsters(dt: dt)
         checkHazardDeath()
         updateObjective(dt: dt)
@@ -252,7 +345,8 @@ final class GameDirector {
         delta.y = 0
         let len = simd_length(delta)
         if len > 0.001 {
-            let speed = (objective == .metalRoom && world.inMetalRoom) ? 10 : playerSpeed
+            let slow = (objective == .metalRoom && world.inMetalRoom) || objective == .glytcherBoss
+            let speed: Float = slow ? 10 : playerSpeed
             delta = delta / len * speed * dt
             var pos = world.player.position
             if !world.isBlocked(x: pos.x + delta.x, z: pos.z) { pos.x += delta.x }
@@ -275,7 +369,7 @@ final class GameDirector {
     }
 
     private func trySecretWall() {
-        guard !world.inMetalRoom, world.endAreaActive == .none else { return }
+        guard !world.inMetalRoom, world.endAreaActive == .none, objective != .giantHouse else { return }
         if !world.secretHouseInside && world.nearSecretWall(world.player.position) {
             world.enterSecretHouse()
             onMessage?(L10n.tr("msg.secret_inside"))
@@ -288,33 +382,32 @@ final class GameDirector {
     private func checkChaseHazards() {
         guard objective == .metalRoom, world.inMetalRoom, roomPhase == .chase || roomPhase == .mineCart else { return }
         let p = world.player.position
-        if roomPhase == .chase && world.inChaseLava(p) {
-            if p.y < world.roomY + 0.55 {
-                if !lavaHit {
-                    lavaHit = true
-                    takeDamage()
-                }
-            }
-        } else {
-            lavaHit = false
+        if roomPhase == .chase && world.inChaseLava(p) && p.y < world.roomY + 0.35 {
+            die(killedBy: .lava)
+            return
         }
-        if world.inChaseCrouchZone(p) && !world.player.isCrouching {
-            if !crouchHit {
-                crouchHit = true
+        for (i, x) in world.chaseBarriers.enumerated() where !barriersHit.contains(i) {
+            if abs(p.x - x) < 1.0 && !world.player.isCrouching {
+                barriersHit.insert(i)
                 takeDamage()
+                if isDead { return }
             }
-        } else if !world.inChaseCrouchZone(p) {
-            crouchHit = false
         }
     }
 
     private func takeDamage() {
         health -= 1
         onBloodDamage?(health)
-        onMessage?(L10n.tr("msg.blood_damage"))
+        onMessage?(L10n.tr("msg.blood_damage", maxHealth - health, maxHealth))
         if health <= 0 {
-            die(killedBy: .timeout)
+            die(killedBy: .damage)
         }
+    }
+
+    private func resetHealth() {
+        health = maxHealth
+        barriersHit.removeAll()
+        onClearBlood?()
     }
 
     private func updateHazardVisibility() {
@@ -375,8 +468,19 @@ final class GameDirector {
             world.sonnelves.setRunning(false)
         }
 
-        if glytcherChasing && !glytcherFrozen {
-            world.glytcher.chase(toward: world.player.position, speed: glytcherSpeed, dt: dt, keepY: 0)
+        if glytcherChasing && !glytcherFrozen && glytcherStun <= 0 {
+            var speed = glytcherSpeed
+            if objective == .glytcherBoss {
+                let gap = world.glytcher.groundDistance(to: world.player.position)
+                if bossPhase == .escape {
+                    speed = gap > 8 ? 12 : 8.5
+                } else if atBossStation {
+                    speed = gap > 7 ? 9 : 1.2
+                } else {
+                    speed = gap > 9 ? 11 : 7
+                }
+            }
+            world.glytcher.chase(toward: world.player.position, speed: speed, dt: dt, keepY: 0)
             world.glytcher.updateWalk(dt: dt)
         } else {
             world.glytcher.setRunning(false)
@@ -397,7 +501,7 @@ final class GameDirector {
         } else if sonChasing &&
                     world.sonnelves.groundDistance(to: world.player.position) < catchRadius {
             die(killedBy: .sonnelves)
-        } else if glytcherChasing && !glytcherFrozen &&
+        } else if glytcherChasing && !glytcherFrozen && glytcherStun <= 0 &&
                     world.glytcher.groundDistance(to: world.player.position) < catchRadius {
             die(killedBy: .glytcher)
         }
@@ -421,9 +525,9 @@ final class GameDirector {
             buttons.jump = true
             buttons.crouch = (objective == .sonnelvesZigzag)
         case .glytcherBoss:
-            buttons.freeze = !awaitingDoorSeal
-            buttons.cut = !awaitingDoorSeal
-            buttons.jump = true
+            buttons.freeze = atBossStation && !glytcherFrozen
+            buttons.cut = atBossStation && glytcherFrozen
+            buttons.jump = !atBossStation
         case .metalRoom:
             buttons.jump = world.inMetalRoom
             buttons.crouch = world.inMetalRoom
@@ -521,23 +625,7 @@ final class GameDirector {
             }
 
         case .glytcherBoss:
-            if awaitingDoorSeal {
-                setHUD(L10n.tr("hud.close_door"))
-                if !world.caveDoorClosed && world.nearCaveDoorOutside(world.player.position) {
-                    onMessage?(L10n.tr("msg.door_sealed"))
-                    world.closeCaveDoor { [weak self] in
-                        self?.world.openCaveElevator()
-                        self?.showBeam(at: self?.world.caveElevatorWorldPos ?? .zero)
-                        self?.onMessage?(L10n.tr("msg.elevator"))
-                        self?.setHUD(L10n.tr("hud.elevator"))
-                    }
-                }
-                if world.caveElevatorOpen && dist(world.caveElevatorWorldPos) < 3.5 {
-                    win()
-                }
-            } else {
-                setHUD(L10n.tr("hud.boss", bossCycles))
-            }
+            updateBoss(dt: dt)
 
         case .findFinalLevers, .elevatorEnd:
             enter(.sonnelvesZigzag)
@@ -556,6 +644,12 @@ final class GameDirector {
                 if dist(world.holeCenter) < holeRadius {
                     triggerFall()
                 }
+            } else if holeCodeDone {
+                if world.flashlightTaken {
+                    openHole()
+                } else {
+                    setHUD(L10n.tr("hud.need_flashlight"))
+                }
             } else {
                 setHUD(L10n.tr("hud.hole_code", holeCodeProgress.count, holeCode.count))
             }
@@ -565,7 +659,7 @@ final class GameDirector {
 
         case .chase, .run16km, .run8km, .doorBreaking:
             let grace = catchGrace > 0 ? L10n.tr("hud.head_start", catchGrace) : ""
-            setHUD(L10n.tr("hud.chase", grace))
+            setHUD(L10n.tr("hud.chase", grace) + "\n" + L10n.tr("hud.hits", maxHealth - health, maxHealth))
             if !hangDone && world.player.position.x >= world.hangBarAt - 1.2 {
                 beginHang()
             }
@@ -574,7 +668,7 @@ final class GameDirector {
             setHUD(L10n.tr("hud.hang"))
 
         case .mineCart:
-            setHUD(L10n.tr("hud.minecart"))
+            setHUD(L10n.tr("hud.minecart") + "\n" + L10n.tr("hud.hits", maxHealth - health, maxHealth))
             rideMineCart(dt: dt)
 
         case .closeGate:
@@ -611,10 +705,9 @@ final class GameDirector {
         p.x = world.hangBarAt
         p.y = world.roomY + 1.4
         world.player.position = p
-        takeDamage()
         dropHangRocks()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-            guard let self, self.objective == .metalRoom else { return }
+            guard let self, self.objective == .metalRoom, !self.isDead, self.roomPhase == .hanging else { return }
             var drop = self.world.player.position
             drop.x = self.world.cartStart
             drop.y = self.world.roomY
@@ -788,10 +881,6 @@ final class GameDirector {
             showBeam(at: world.houseEscapePos)
             setHUD(L10n.tr("hud.levers_done"))
             if world.nearHouseEscape(pos) {
-                if !world.giantLightsOff {
-                    onMessage?(L10n.tr("msg.lights_on"))
-                    return
-                }
                 sonChasing = false
                 world.sonnelves.park()
                 world.showGiantHouse(false)
@@ -843,7 +932,8 @@ final class GameDirector {
                 self.falling = false
                 self.roomPhase = .chase
                 self.hangDone = false
-                self.health = 3
+                self.resetHealth()
+                self.world.setDarkLevel(true)
                 self.world.godRed.spawn(at: self.world.redHoleSpawn)
                 self.redChasing = true
                 self.catchGrace = 10.0
@@ -869,12 +959,10 @@ final class GameDirector {
 
     private func updateInteractHint() {
         var hint: String?
-        if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked {
-            hint = L10n.tr("hint.hole_code")
-        } else if world.secretHouseInside && !world.flashlightTaken {
+        if world.secretHouseInside && !world.flashlightTaken {
             hint = L10n.tr("hint.flashlight")
-        } else if objective == .giantHouse && !world.giantLightsOff {
-            hint = L10n.tr("hint.lights")
+        } else if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked && !world.secretHouseInside {
+            hint = L10n.tr(holeCodeDone ? "hint.find_flashlight" : "hint.hole_code")
         } else if redChasing && catchGrace <= 0 && !world.player.isHiding {
             hint = L10n.tr("hint.hold_run")
         } else if catchGrace > 0 && redChasing {
@@ -900,9 +988,11 @@ final class GameDirector {
         } else if objective == .glytcherCave {
             hint = L10n.tr("hint.cave")
         } else if objective == .glytcherBoss {
-            hint = awaitingDoorSeal
-                ? L10n.tr("hint.seal")
-                : L10n.tr("hint.boss")
+            switch bossPhase {
+            case .run1, .run2, .fight1, .fight2: hint = L10n.tr("hint.boss")
+            case .escape: hint = L10n.tr("hud.elevator")
+            case .lava, .water: break
+            }
         } else if objective == .metalRoom && roomPhase == .closeGate {
             hint = L10n.tr("hint.gate")
         } else if objective == .buildRoads && !broughtToHouse {
@@ -915,16 +1005,14 @@ final class GameDirector {
     }
 
     func tryInteract() {
-        if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked {
-            pressHolePad()
-            return
-        }
         if world.tryTakeFlashlight(at: world.player.position) {
+            onFlashlightTaken?()
+            onInventory?(true)
             onMessage?(L10n.tr("msg.flashlight"))
             return
         }
-        if objective == .giantHouse && world.tryToggleNearestLight(at: world.player.position) {
-            onMessage?(world.giantLightsOff ? L10n.tr("msg.lights_off") : L10n.tr("msg.light_toggled"))
+        if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked && !holeCodeDone {
+            pressHolePad()
             return
         }
         guard objective == .escapeVillage || objective == .giantHouse else { return }
@@ -942,12 +1030,11 @@ final class GameDirector {
     }
 
     func canTapInteract() -> Bool {
-        if objective == .metalRoom && roomPhase == .goToHole &&
+        if objective == .metalRoom && roomPhase == .goToHole && !holeCodeDone && !world.inMetalRoom &&
             world.nearestHolePad(to: world.player.position) != nil {
             return true
         }
         if world.secretHouseInside && !world.flashlightTaken { return true }
-        if objective == .giantHouse { return true }
         return (objective == .escapeVillage || objective == .giantHouse) &&
         (world.player.isHiding ||
          world.nearestLocker(to: world.player.position, within: lockerRadius) != nil)
@@ -960,13 +1047,28 @@ final class GameDirector {
             holeCodeProgress.append(color)
             onMessage?(L10n.tr("msg.code_ok", color))
             if holeCodeProgress.count == holeCode.count {
-                world.unlockHoleWithTrain()
-                onMessage?(L10n.tr("msg.train"))
+                holeCodeDone = true
+                if world.flashlightTaken {
+                    openHole()
+                } else {
+                    onMessage?(L10n.tr("msg.need_flashlight"))
+                    guideToFlashlight()
+                }
             }
         } else {
             holeCodeProgress.removeAll()
             onMessage?(L10n.tr("msg.code_bad"))
         }
+    }
+
+    private func openHole() {
+        world.unlockHoleWithTrain()
+        showBeam(at: world.holeCenter)
+        onMessage?(L10n.tr("msg.train"))
+    }
+
+    private func guideToFlashlight() {
+        showBeam(at: world.secretHousePos - SIMD3<Float>(world.secretHouseHalf + 1.5, 0, 0))
     }
 
     // MARK: Enter / restore
@@ -1021,6 +1123,10 @@ final class GameDirector {
     private func configure(for next: Objective) {
         world.showEndArea(.none)
         glytcherChasing = false
+        glytcherFrozen = false
+        glytcherStun = 0
+        bossWatch = 0
+        onInventory?(world.flashlightTaken)
         setActionButtons()
 
         switch next {
@@ -1038,6 +1144,7 @@ final class GameDirector {
             doorBreakStarted = false
             onObjective?(L10n.tr("obj3"))
             showBeam(at: world.holeCenter)
+            if holeCodeDone && !world.flashlightTaken { guideToFlashlight() }
             setHUD(L10n.tr("hud.hole_code", 0, 4))
 
         case .giantHouse:
@@ -1097,19 +1204,14 @@ final class GameDirector {
         case .glytcherBoss:
             onObjective?(L10n.tr("obj8"))
             world.showEndArea(.boss)
-            bossCycles = 0
-            awaitingDoorSeal = false
-            glytcherFrozen = false
-            freezeReady = true
+            bossPhase = .run1
             world.resetBossArenaState()
-            world.player.place(at: SIMD3<Float>(world.bossArenaOrigin.x,
-                                                0,
-                                                world.bossArenaOrigin.z + 10), yaw: Float.pi)
-            world.glytcher.spawn(at: world.bossArenaOrigin)
+            world.player.place(at: world.bossPos(0), yaw: 0)
+            world.glytcher.spawn(at: world.bossPos(-10))
             glytcherChasing = true
             catchGrace = 3
             setActionButtons()
-            setHUD(L10n.tr("hud.boss_start"))
+            setHUD(L10n.tr("hud.boss_run"))
 
         case .findFinalLevers, .elevatorEnd:
             configure(for: .sonnelvesZigzag)
@@ -1117,6 +1219,9 @@ final class GameDirector {
         case .won:
             break
         }
+
+        resetHealth()
+        world.setDarkLevel(next == .giantHouse || next == .sonnelvesZigzag)
 
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-AppStoreScreenshot") {
@@ -1215,7 +1320,6 @@ final class GameDirector {
         case .metalRoom:
             roomPhase = .goToHole
             hangDone = false
-            health = 3
             world.respawnPlayer()
             showBeam(at: world.holeCenter)
 
@@ -1273,10 +1377,10 @@ final class GameDirector {
         tookTunnelLever = false
         tookWaterLever = false
         waitingEscapeDoor = false
-        bossCycles = 0
-        awaitingDoorSeal = false
+        bossPhase = .run1
         glytcherFrozen = false
-        freezeReady = true
+        glytcherStun = 0
+        holeCodeDone = false
         falling = false
         doorBreakStarted = false
         cutsceneDoorPlayed = false
@@ -1284,7 +1388,7 @@ final class GameDirector {
         catchGrace = 0
         roomPhase = .goToHole
         holeCodeProgress.removeAll()
-        health = 3
+        resetHealth()
         hangDone = false
         world.resetHoleCode()
         redChasing = false
@@ -1358,10 +1462,16 @@ final class GameDirector {
                 lookAt(last, pitch: -0.22)
             }
 
+        case .glytcherBoss where ProcessInfo.processInfo.arguments.contains("-Elevator"):
+            world.showEndArea(.boss)
+            bossPhase = .escape
+            world.openBossGate(0)
+            world.openBossGate(1)
+            world.player.place(at: world.bossPos(140), yaw: 0)
         case .glytcherBoss:
             world.showEndArea(.boss)
-            world.player.place(at: SIMD3<Float>(world.bossArenaOrigin.x, 0, world.bossArenaOrigin.z + 16), yaw: 0)
-            world.glytcher.spawn(at: world.bossArenaOrigin)
+            world.player.place(at: world.bossPos(0), yaw: 0)
+            world.glytcher.spawn(at: world.bossPos(10))
             lookAt(world.glytcher.node.simdPosition, pitch: -0.04)
 
         case .metalRoom:
@@ -1393,13 +1503,16 @@ final class GameDirector {
         case "hole":
             world.player.place(at: SIMD3<Float>(0, 0, 8), yaw: Float.pi)
             lookAt(world.holeCenter, pitch: -0.22)
-        case "chase":
+        case "chase", "chaseLit":
+            if name == "chaseLit" { world.giveFlashlight() }
             world.enterMetalRoom()
+            world.setDarkLevel(true)
             roomPhase = .chase
             world.player.place(at: SIMD3<Float>(world.lavaAt - 8, world.roomY, 0), yaw: -Float.pi / 2)
             world.godRed.spawn(at: SIMD3<Float>(world.lavaAt - 18, world.roomY, 0))
             lookAt(SIMD3<Float>(world.lavaAt, world.roomY + 0.2, 0), pitch: -0.18)
             setActionButtons()
+            world.goalBeam.isHidden = true
             onObjective?(L10n.tr("obj3.run"))
             onHUD?(L10n.tr("hud.chase_start"))
         case "red":
