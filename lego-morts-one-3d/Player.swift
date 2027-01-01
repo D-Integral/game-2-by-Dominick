@@ -32,7 +32,7 @@ final class Player {
     init() {
         cameraNode.camera = SCNCamera()
         cameraNode.camera?.zFar = 2500
-        cameraNode.camera?.fieldOfView = 75
+        applyVision()
         cameraNode.position = SCNVector3(0, standingEyeHeight, 0)
         node.addChildNode(cameraNode)
 
@@ -83,6 +83,13 @@ final class Player {
         pitch = max(-maxPitch, min(maxPitch, pitch))
         node.eulerAngles = SCNVector3(0, yaw, 0)
         cameraNode.eulerAngles = SCNVector3(pitch, 0, 0)
+    }
+
+    /// Settings vision: wider view when the slider is high, tighter when it is low.
+    func applyVision() {
+        let v = GameSettings.vision
+        let fov = 55 + (v - 0.6) / 1.2 * 40
+        cameraNode.camera?.fieldOfView = CGFloat(fov)
     }
 
     func place(at pos: SIMD3<Float>, yaw newYaw: Float) {

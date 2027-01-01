@@ -126,7 +126,11 @@ final class GameDirector {
     var onBloodDamage: ((Int) -> Void)?
     var onClearBlood: (() -> Void)?
     var onFlashlightTaken: (() -> Void)?
-    var onInventory: ((Bool) -> Void)?
+    var onTapeTaken: (() -> Void)?
+    var onInventory: ((Bool, Bool) -> Void)?
+    var onSpeakGlytcher: (() -> Void)?
+    var onSpeakTV: (() -> Void)?
+    private(set) var isPlayingCutscene = false
 
     struct ActionButtons {
         var jump = false
@@ -147,16 +151,19 @@ final class GameDirector {
 
     private var lastHUD = ""
     private var interactHint: String?
-    private var playingCutscene = false
+    private var playingCutscene = false {
+        didSet { isPlayingCutscene = playingCutscene }
+    }
 
     init(world: GameWorld) {
         self.world = world
     }
 
-    func start(at objectiveRaw: Int? = nil, flashlight: Bool = false) {
+    func start(at objectiveRaw: Int? = nil, flashlight: Bool = false, tape: Bool = false) {
         isDead = false
         fullReset()
         if flashlight { world.giveFlashlight() }
+        if tape { world.giveTape() }
         if let raw = objectiveRaw, let saved = Objective(rawValue: raw), saved != .won {
             var mapped = saved
             if saved == .escapeRed { mapped = .escapeVillage }
@@ -167,6 +174,7 @@ final class GameDirector {
         } else {
             enter(.collectMetal, playWake: true)
         }
+        emitInventory()
     }
 
     func tapJump() {
@@ -290,6 +298,7 @@ final class GameDirector {
                 ]), count: 5))
                 showBeam(at: world.bossPos(step * 5))
                 onMessage?(L10n.tr("msg.boss_speech"))
+                onSpeakGlytcher?()
             }
         case .escape:
             setHUD(L10n.tr("hud.boss_escape"))
@@ -961,6 +970,10 @@ final class GameDirector {
         var hint: String?
         if world.secretHouseInside && !world.flashlightTaken {
             hint = L10n.tr("hint.flashlight")
+        } else if world.secretHouseInside && !world.tapeTaken {
+            hint = L10n.tr("hint.tape")
+        } else if world.nearTV(at: world.player.position) {
+            hint = L10n.tr("hint.tv")
         } else if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked && !world.secretHouseInside {
             hint = L10n.tr(holeCodeDone ? "hint.find_flashlight" : "hint.hole_code")
         } else if redChasing && catchGrace <= 0 && !world.player.isHiding {
@@ -1005,11 +1018,25 @@ final class GameDirector {
     }
 
     func tryInteract() {
-        if world.tryTakeFlashlight(at: world.player.position) {
+        switch world.nearestSecretAction(at: world.player.position) {
+        case "flashlight":
+            world.giveFlashlight()
             onFlashlightTaken?()
-            onInventory?(true)
+            emitInventory()
             onMessage?(L10n.tr("msg.flashlight"))
             return
+        case "tape":
+            world.giveTape()
+            onTapeTaken?()
+            emitInventory()
+            onMessage?(L10n.tr("msg.tape"))
+            return
+        case "tv":
+            onMessage?(L10n.tr("msg.tv"))
+            onSpeakTV?()
+            return
+        default:
+            break
         }
         if objective == .metalRoom && roomPhase == .goToHole && !world.holeCodeUnlocked && !holeCodeDone {
             pressHolePad()
@@ -1034,7 +1061,9 @@ final class GameDirector {
             world.nearestHolePad(to: world.player.position) != nil {
             return true
         }
-        if world.secretHouseInside && !world.flashlightTaken { return true }
+        if world.secretHouseInside && (!world.flashlightTaken || !world.tapeTaken || world.nearTV(at: world.player.position)) {
+            return true
+        }
         return (objective == .escapeVillage || objective == .giantHouse) &&
         (world.player.isHiding ||
          world.nearestLocker(to: world.player.position, within: lockerRadius) != nil)
@@ -1126,7 +1155,7 @@ final class GameDirector {
         glytcherFrozen = false
         glytcherStun = 0
         bossWatch = 0
-        onInventory?(world.flashlightTaken)
+        emitInventory()
         setActionButtons()
 
         switch next {
@@ -1291,6 +1320,38 @@ final class GameDirector {
         resetForCurrentObjective()
         onMessage?(L10n.tr("msg.revived"))
         configure(for: objective)
+    }
+
+    /// Pause menu: go back to the start of the current objective and keep inventory.
+    func restartCheckpoint() {
+        guard objective != .won else { return }
+        isDead = false
+        resetForCurrentObjective()
+        onMessage?(L10n.tr("msg.checkpoint"))
+        configure(for: objective)
+    }
+
+    func refreshLanguage() {
+        lastHUD = ""
+        switch objective {
+        case .collectMetal: onObjective?(L10n.tr("obj1"))
+        case .buildRoads: onObjective?(L10n.tr("obj2"))
+        case .metalRoom:
+            onObjective?(L10n.tr(roomPhase == .goToHole ? "obj3" : "obj3.run"))
+        case .giantHouse: onObjective?(L10n.tr("obj4"))
+        case .escapeVillage, .escapeRed: onObjective?(L10n.tr("obj5"))
+        case .sonnelvesZigzag: onObjective?(L10n.tr("obj6"))
+        case .glytcherCave: onObjective?(L10n.tr("obj7"))
+        case .glytcherBoss: onObjective?(L10n.tr("obj8"))
+        case .findFinalLevers, .elevatorEnd, .won: break
+        }
+        updateInteractHint()
+        emitInventory()
+        world.refreshLocalizedProps()
+    }
+
+    private func emitInventory() {
+        onInventory?(world.flashlightTaken, world.tapeTaken)
     }
 
     private func resetForCurrentObjective() {
@@ -1500,6 +1561,10 @@ final class GameDirector {
         case "inside":
             world.enterSecretHouse()
             lookAt(world.secretHousePos + SIMD3<Float>(0.4, 1.6, -0.4), pitch: -0.08)
+        case "tv":
+            world.enterSecretHouse()
+            world.player.place(at: world.secretHousePos + SIMD3<Float>(1.4, 0, -0.6), yaw: 0)
+            lookAt(world.secretHousePos + SIMD3<Float>(1.55, 0.95, 1.35), pitch: -0.28)
         case "hole":
             world.player.place(at: SIMD3<Float>(0, 0, 8), yaw: Float.pi)
             lookAt(world.holeCenter, pitch: -0.22)

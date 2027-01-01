@@ -18,11 +18,15 @@ final class GameViewController: UIViewController {
     private var director: GameDirector!
     private let cutscenes = CutscenePlayer()
     private var menuView: MainMenuView?
+    private var pauseMenu: PauseMenuView?
+    private var isPaused = false
 
     private var displayLink: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
     private var moveInput = SIMD2<Float>(0, 0)
     private var gameStarted = false
+    private var hasFlashlight = false
+    private var hasTape = false
 
     private var moveTouch: UITouch?
     private var lookTouch: UITouch?
@@ -55,6 +59,9 @@ final class GameViewController: UIViewController {
     private let crouchButton = UIButton(type: .system)
     private let freezeButton = UIButton(type: .system)
     private let cutButton = UIButton(type: .system)
+    private let pauseButton = UIButton(type: .system)
+    private let visionOverlay = UIView()
+    private var winLabel: UILabel?
 
     private var clearMessageWork: DispatchWorkItem?
 
@@ -66,6 +73,10 @@ final class GameViewController: UIViewController {
         setupScene()
         setupUI()
         setupDirectorCallbacks()
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged),
+                                               name: GameSettings.changed, object: nil)
+        applyVision()
+        AudioManager.shared.startMusic()
         showMainMenu()
         applyAppStoreScreenshotLaunch()
     }
@@ -80,12 +91,12 @@ final class GameViewController: UIViewController {
             break
         case "intro":
             beginNewGame()
-        case "house", "secret", "inside", "hole", "chase", "chaseLit", "red", "corpse", "son", "sonLit":
+        case "house", "secret", "inside", "tv", "hole", "chase", "chaseLit", "red", "corpse", "son", "sonLit":
             menuView?.removeFromSuperview()
             menuView = nil
             let name = args[i + 1]
             let raw = name == "sonLit" ? 3 : (name == "hole" || name.hasPrefix("chase") ? 2 : 0)
-            startGameplay(at: raw, quiet: true, flashlight: name == "sonLit")
+            startGameplay(at: raw, quiet: true, flashlight: name == "sonLit", tape: false)
             director.prepareFeatureScreenshot(name)
         case "win":
             menuView?.removeFromSuperview()
@@ -148,8 +159,8 @@ final class GameViewController: UIViewController {
                 self?.bloodOverlay.isHidden = true
             }
         }
-        director.onInventory = { [weak self] hasFlashlight in
-            Self.onMain { self?.updateInventory(hasFlashlight: hasFlashlight) }
+        director.onInventory = { [weak self] hasFlashlight, hasTape in
+            Self.onMain { self?.updateInventory(hasFlashlight: hasFlashlight, hasTape: hasTape) }
         }
         director.onFlashlightTaken = {
             Self.onMain {
@@ -158,6 +169,20 @@ final class GameViewController: UIViewController {
                 #endif
                 SaveGameStore.saveFlashlight()
             }
+        }
+        director.onTapeTaken = {
+            Self.onMain {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-AppStoreScreenshot") { return }
+                #endif
+                SaveGameStore.saveTape()
+            }
+        }
+        director.onSpeakGlytcher = {
+            Self.onMain { AudioManager.shared.speakGlytcher() }
+        }
+        director.onSpeakTV = {
+            Self.onMain { AudioManager.shared.speakTV() }
         }
         director.onInteractHint = { [weak self] text in
             Self.onMain {
@@ -256,7 +281,17 @@ final class GameViewController: UIViewController {
             inventoryView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 14),
             inventoryView.topAnchor.constraint(equalTo: hudLabel.bottomAnchor, constant: 10)
         ])
-        updateInventory(hasFlashlight: false)
+        updateInventory(hasFlashlight: false, hasTape: false)
+
+        visionOverlay.isUserInteractionEnabled = false
+        visionOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(visionOverlay)
+        NSLayoutConstraint.activate([
+            visionOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            visionOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            visionOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            visionOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
 
         crosshair.backgroundColor = UIColor(white: 1, alpha: 0.6)
         crosshair.frame = CGRect(x: 0, y: 0, width: 6, height: 6)
@@ -332,14 +367,16 @@ final class GameViewController: UIViewController {
         winLabel.textColor = UIColor(red: 0.6, green: 1.0, blue: 0.7, alpha: 1)
         winView.addSubview(winLabel)
         pinCenter(winLabel, in: winView)
+        self.winLabel = winLabel
 
         setupActionButtons()
+        setupPauseButton()
         setGameplayHUDHidden(true)
 
         NSLayoutConstraint.activate([
             objectiveLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
             objectiveLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            objectiveLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            objectiveLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -116),
 
             hudLabel.topAnchor.constraint(equalTo: objectiveLabel.bottomAnchor, constant: 8),
             hudLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
@@ -418,10 +455,29 @@ final class GameViewController: UIViewController {
         ])
     }
 
+    private func setupPauseButton() {
+        pauseButton.setTitle(L10n.tr("btn.pause"), for: .normal)
+        pauseButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+        pauseButton.setTitleColor(.white, for: .normal)
+        pauseButton.backgroundColor = UIColor(red: 0.15, green: 0.15, blue: 0.18, alpha: 0.92)
+        pauseButton.layer.cornerRadius = 10
+        pauseButton.isHidden = true
+        pauseButton.translatesAutoresizingMaskIntoConstraints = false
+        pauseButton.addTarget(self, action: #selector(tapPause), for: .touchUpInside)
+        view.addSubview(pauseButton)
+        NSLayoutConstraint.activate([
+            pauseButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            pauseButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            pauseButton.widthAnchor.constraint(equalToConstant: 92),
+            pauseButton.heightAnchor.constraint(equalToConstant: 40)
+        ])
+    }
+
     @objc private func tapJump() { director.tapJump() }
     @objc private func tapCrouch() { director.tapCrouch() }
     @objc private func tapFreeze() { director.tapFreeze() }
     @objc private func tapCut() { director.tapCut() }
+    @objc private func tapPause() { pauseGame() }
 
     private func setGameplayHUDHidden(_ hidden: Bool) {
         objectiveLabel.isHidden = hidden
@@ -430,11 +486,106 @@ final class GameViewController: UIViewController {
         crosshair.isHidden = hidden
         inventoryView.isHidden = hidden
         interactLabel.isHidden = hidden || interactLabel.text == nil
+        pauseButton.isHidden = hidden || isPaused
     }
 
-    private func updateInventory(hasFlashlight: Bool) {
-        inventorySlot.tintColor = hasFlashlight ? .systemYellow : UIColor(white: 0.4, alpha: 1)
-        inventoryLabel.text = L10n.tr("hud.inventory") + "\n" + L10n.tr(hasFlashlight ? "item.flashlight" : "item.empty")
+    private func updateInventory(hasFlashlight: Bool, hasTape: Bool) {
+        self.hasFlashlight = hasFlashlight
+        self.hasTape = hasTape
+        let empty = !hasFlashlight && !hasTape
+        inventorySlot.tintColor = empty ? UIColor(white: 0.4, alpha: 1) : .systemYellow
+        var names: [String] = []
+        if hasFlashlight { names.append(L10n.tr("item.flashlight")) }
+        if hasTape { names.append(L10n.tr("item.tape")) }
+        inventoryLabel.text = L10n.tr("hud.inventory") + "\n" + (empty ? L10n.tr("item.empty") : names.joined(separator: " + "))
+    }
+
+    private func applyVision() {
+        world.player.applyVision()
+        let v = GameSettings.vision
+        if v < 1 {
+            visionOverlay.backgroundColor = UIColor.black.withAlphaComponent(CGFloat((1 - v) * 0.55))
+        } else if v > 1 {
+            visionOverlay.backgroundColor = UIColor.white.withAlphaComponent(CGFloat((v - 1) * 0.22))
+        } else {
+            visionOverlay.backgroundColor = .clear
+        }
+        view.insertSubview(visionOverlay, aboveSubview: sceneView)
+        if let menuView { view.bringSubviewToFront(menuView) }
+        if let pauseMenu { view.bringSubviewToFront(pauseMenu) }
+        view.bringSubviewToFront(pauseButton)
+    }
+
+    @objc private func settingsChanged() {
+        applyVision()
+        refreshLanguage()
+    }
+
+    private func refreshLanguage() {
+        hintLabel.text = L10n.tr("hud.controls")
+        deathLabel.text = L10n.tr("hud.death")
+        winLabel?.text = L10n.tr("hud.win")
+        jumpButton.setTitle(L10n.tr("btn.jump"), for: .normal)
+        crouchButton.setTitle(L10n.tr("btn.crouch"), for: .normal)
+        freezeButton.setTitle(L10n.tr("btn.freeze"), for: .normal)
+        cutButton.setTitle(L10n.tr("btn.cut"), for: .normal)
+        pauseButton.setTitle(L10n.tr("btn.pause"), for: .normal)
+        updateInventory(hasFlashlight: hasFlashlight, hasTape: hasTape)
+        menuView?.refreshLanguage()
+        pauseMenu?.reload()
+        if gameStarted { director.refreshLanguage() }
+    }
+
+    private func pauseGame() {
+        guard gameStarted, !isPaused, deathView.isHidden, winView.isHidden, blackoutView.isHidden else { return }
+        guard !director.isPlayingCutscene else { return }
+        isPaused = true
+        resetInput()
+        pauseButton.isHidden = true
+        AudioManager.shared.pauseMusic()
+        let menu = PauseMenuView(frame: view.bounds)
+        menu.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        menu.onContinue = { [weak self] in self?.resumeGame() }
+        menu.onItems = { [weak self] in
+            guard let self else { return }
+            self.pauseMenu?.showItems(flashlight: self.hasFlashlight, tape: self.hasTape)
+        }
+        menu.onRestartCheckpoint = { [weak self] in self?.restartCheckpoint() }
+        menu.onLeave = { [weak self] in self?.leaveGame() }
+        menu.settingsPanel.onLanguageChanged = { [weak self] in self?.refreshLanguage() }
+        view.addSubview(menu)
+        pauseMenu = menu
+    }
+
+    private func resumeGame() {
+        isPaused = false
+        pauseMenu?.removeFromSuperview()
+        pauseMenu = nil
+        lastTime = 0
+        AudioManager.shared.resumeMusic()
+        setGameplayHUDHidden(!gameStarted)
+    }
+
+    private func restartCheckpoint() {
+        resumeGame()
+        director.restartCheckpoint()
+        showMessage(L10n.tr("msg.checkpoint"))
+    }
+
+    private func leaveGame() {
+        isPaused = false
+        pauseMenu?.removeFromSuperview()
+        pauseMenu = nil
+        resetInput()
+        AudioManager.shared.stopSpeech()
+        AudioManager.shared.stopMusic()
+        gameStarted = false
+        setGameplayHUDHidden(true)
+        deathView.isHidden = true
+        winView.isHidden = true
+        blackoutView.isHidden = true
+        showMainMenu()
+        AudioManager.shared.startMusic()
     }
 
     // MARK: Menu / intro / cutscenes
@@ -447,6 +598,7 @@ final class GameViewController: UIViewController {
         menu.onNewGame = { [weak self] in self?.beginNewGame() }
         menu.onContinueSlot = { [weak self] slot in self?.beginContinue(slot: slot) }
         menu.onSettings = { }
+        menu.onLanguageChanged = { [weak self] in self?.refreshLanguage() }
         view.addSubview(menu)
         menuView = menu
         setGameplayHUDHidden(true)
@@ -466,13 +618,16 @@ final class GameViewController: UIViewController {
         menuView?.removeFromSuperview()
         menuView = nil
         SaveGameStore.setActive(id: slot.id)
-        startGameplay(at: slot.objectiveRaw, flashlight: slot.flashlight == true)
+        startGameplay(at: slot.objectiveRaw, flashlight: slot.flashlight == true, tape: slot.tape == true)
     }
 
-    private func startGameplay(at objectiveRaw: Int?, quiet: Bool = false, flashlight: Bool = false) {
+    private func startGameplay(at objectiveRaw: Int?, quiet: Bool = false, flashlight: Bool = false, tape: Bool = false) {
         gameStarted = true
+        isPaused = false
         setGameplayHUDHidden(false)
-        director.start(at: objectiveRaw, flashlight: flashlight)
+        AudioManager.shared.startMusic()
+        director.start(at: objectiveRaw, flashlight: flashlight, tape: tape)
+        applyVision()
         if !quiet {
             if objectiveRaw != nil {
                 showMessage(L10n.tr("hud.continue"))
@@ -617,7 +772,8 @@ final class GameViewController: UIViewController {
     // MARK: Game loop
 
     @objc private func step(_ link: CADisplayLink) {
-        guard gameStarted else { return }
+        guard gameStarted, !isPaused else { return }
+        pauseButton.isHidden = director.isPlayingCutscene || !deathView.isHidden || !winView.isHidden
         if lastTime == 0 { lastTime = link.timestamp; return }
         let dt = Float(min(0.05, link.timestamp - lastTime))
         lastTime = link.timestamp
@@ -647,6 +803,7 @@ final class GameViewController: UIViewController {
 
     private func playKillThenDeath(killedBy: Killer) {
         resetInput()
+        pauseButton.isHidden = true
         playKillScene(killedBy: killedBy) { [weak self] in
             self?.showDeath()
         }
@@ -765,6 +922,7 @@ final class GameViewController: UIViewController {
     private func playWinBlackout() {
         resetInput()
         setGameplayHUDHidden(true)
+        pauseButton.isHidden = true
         blackoutLabel.text = L10n.tr("hud.win_black")
         blackoutLabel.font = .systemFont(ofSize: 21, weight: .heavy)
         blackoutLabel.isUserInteractionEnabled = false
@@ -822,7 +980,7 @@ final class GameViewController: UIViewController {
     // MARK: Touch handling
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if menuView != nil { return }
+        if menuView != nil || pauseMenu != nil { return }
 
         if !deathView.isHidden {
             deathView.isHidden = true
@@ -837,9 +995,10 @@ final class GameViewController: UIViewController {
             return
         }
 
-        guard gameStarted else { return }
+        guard gameStarted, !isPaused else { return }
 
         for touch in touches {
+            if touch.view is UIControl { continue }
             let loc = touch.location(in: view)
 
             if tapTouch == nil {
@@ -868,7 +1027,7 @@ final class GameViewController: UIViewController {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard gameStarted, menuView == nil else { return }
+        guard gameStarted, !isPaused, menuView == nil, pauseMenu == nil else { return }
         for touch in touches {
             let loc = touch.location(in: view)
             if touch == moveTouch {

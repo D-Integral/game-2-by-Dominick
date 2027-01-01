@@ -13,14 +13,19 @@ final class MainMenuView: UIView {
     var onNewGame: (() -> Void)?
     var onContinueSlot: ((SaveGameStore.Slot) -> Void)?
     var onSettings: (() -> Void)?
+    var onLanguageChanged: (() -> Void)?
 
     private let artView = MenuArtView()
     private let titleLabel = UILabel()
     private let creatorLabel = UILabel()
+    private let newGameButton = UIButton(type: .system)
     private let continueButton = UIButton(type: .system)
-    private let settingsPanel = UIView()
-    private let settingsLabel = UILabel()
+    private let settingsButton = UIButton(type: .system)
+    private let settingsPanel = SettingsPanelView()
     private let savesPanel = UIView()
+    private let savesHeader = UILabel()
+    private let savesSubtitle = UILabel()
+    private let savesBack = UIButton(type: .system)
     private let savesStack = UIStackView()
     private let savesScroll = UIScrollView()
 
@@ -36,6 +41,19 @@ final class MainMenuView: UIView {
         let has = !SaveGameStore.continuableSlots().isEmpty
         continueButton.isEnabled = has
         continueButton.alpha = has ? 1 : 0.35
+    }
+
+    func refreshLanguage() {
+        titleLabel.text = L10n.tr("game.title")
+        creatorLabel.text = L10n.tr("game.creator")
+        newGameButton.setTitle(L10n.tr("menu.new_game"), for: .normal)
+        continueButton.setTitle(L10n.tr("menu.continue"), for: .normal)
+        settingsButton.setTitle(L10n.tr("menu.settings"), for: .normal)
+        savesHeader.text = L10n.tr("menu.saves.title")
+        savesSubtitle.text = L10n.tr("menu.saves.subtitle")
+        savesBack.setTitle(L10n.tr("menu.saves.back"), for: .normal)
+        settingsPanel.reload()
+        if !savesPanel.isHidden { rebuildSavesList() }
     }
 
     private func setup() {
@@ -56,38 +74,32 @@ final class MainMenuView: UIView {
         creatorLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(creatorLabel)
 
-        let newGame = makeButton(L10n.tr("menu.new_game"))
-        newGame.addTarget(self, action: #selector(tapNew), for: .touchUpInside)
+        newGameButton.setTitle(L10n.tr("menu.new_game"), for: .normal)
+        style(newGameButton)
+        newGameButton.addTarget(self, action: #selector(tapNew), for: .touchUpInside)
 
         continueButton.setTitle(L10n.tr("menu.continue"), for: .normal)
         style(continueButton)
         continueButton.addTarget(self, action: #selector(tapContinue), for: .touchUpInside)
 
-        let settings = makeButton(L10n.tr("menu.settings"))
-        settings.addTarget(self, action: #selector(tapSettings), for: .touchUpInside)
+        settingsButton.setTitle(L10n.tr("menu.settings"), for: .normal)
+        style(settingsButton)
+        settingsButton.addTarget(self, action: #selector(tapSettings), for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [newGame, continueButton, settings])
+        let stack = UIStackView(arrangedSubviews: [newGameButton, continueButton, settingsButton])
         stack.axis = .vertical
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
-        settingsPanel.backgroundColor = UIColor(white: 0.08, alpha: 0.95)
         settingsPanel.isHidden = true
-        settingsPanel.layer.cornerRadius = 12
         settingsPanel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(settingsPanel)
-
-        settingsLabel.text = L10n.tr("menu.settings.body")
-        settingsLabel.font = .systemFont(ofSize: 16, weight: .semibold)
-        settingsLabel.textColor = .white
-        settingsLabel.textAlignment = .center
-        settingsLabel.numberOfLines = 0
-        settingsLabel.translatesAutoresizingMaskIntoConstraints = false
-        settingsPanel.addSubview(settingsLabel)
-
-        let closeTap = UITapGestureRecognizer(target: self, action: #selector(closeSettings))
-        settingsPanel.addGestureRecognizer(closeTap)
+        settingsPanel.onClose = { [weak self] in self?.closeSettings() }
+        settingsPanel.onLanguageChanged = { [weak self] in
+            self?.refreshLanguage()
+            self?.onLanguageChanged?()
+        }
 
         setupSavesPanel()
 
@@ -111,12 +123,8 @@ final class MainMenuView: UIView {
 
             settingsPanel.centerXAnchor.constraint(equalTo: centerXAnchor),
             settingsPanel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            settingsPanel.widthAnchor.constraint(equalToConstant: 300),
-            settingsPanel.heightAnchor.constraint(equalToConstant: 260),
-            settingsLabel.centerXAnchor.constraint(equalTo: settingsPanel.centerXAnchor),
-            settingsLabel.centerYAnchor.constraint(equalTo: settingsPanel.centerYAnchor),
-            settingsLabel.leadingAnchor.constraint(equalTo: settingsPanel.leadingAnchor, constant: 16),
-            settingsLabel.trailingAnchor.constraint(equalTo: settingsPanel.trailingAnchor, constant: -16)
+            settingsPanel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
+            settingsPanel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -22)
         ])
 
         refreshContinue()
@@ -129,22 +137,20 @@ final class MainMenuView: UIView {
         savesPanel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(savesPanel)
 
-        let header = UILabel()
-        header.text = L10n.tr("menu.saves.title")
-        header.font = .systemFont(ofSize: 20, weight: .black)
-        header.textColor = UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1)
-        header.textAlignment = .center
-        header.translatesAutoresizingMaskIntoConstraints = false
-        savesPanel.addSubview(header)
+        savesHeader.text = L10n.tr("menu.saves.title")
+        savesHeader.font = .systemFont(ofSize: 20, weight: .black)
+        savesHeader.textColor = UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1)
+        savesHeader.textAlignment = .center
+        savesHeader.translatesAutoresizingMaskIntoConstraints = false
+        savesPanel.addSubview(savesHeader)
 
-        let subtitle = UILabel()
-        subtitle.text = L10n.tr("menu.saves.subtitle")
-        subtitle.font = .systemFont(ofSize: 13, weight: .medium)
-        subtitle.textColor = UIColor(white: 0.7, alpha: 1)
-        subtitle.textAlignment = .center
-        subtitle.numberOfLines = 0
-        subtitle.translatesAutoresizingMaskIntoConstraints = false
-        savesPanel.addSubview(subtitle)
+        savesSubtitle.text = L10n.tr("menu.saves.subtitle")
+        savesSubtitle.font = .systemFont(ofSize: 13, weight: .medium)
+        savesSubtitle.textColor = UIColor(white: 0.7, alpha: 1)
+        savesSubtitle.textAlignment = .center
+        savesSubtitle.numberOfLines = 0
+        savesSubtitle.translatesAutoresizingMaskIntoConstraints = false
+        savesPanel.addSubview(savesSubtitle)
 
         savesScroll.translatesAutoresizingMaskIntoConstraints = false
         savesPanel.addSubview(savesScroll)
@@ -154,10 +160,11 @@ final class MainMenuView: UIView {
         savesStack.translatesAutoresizingMaskIntoConstraints = false
         savesScroll.addSubview(savesStack)
 
-        let back = makeButton(L10n.tr("menu.saves.back"))
-        back.addTarget(self, action: #selector(closeSaves), for: .touchUpInside)
-        back.translatesAutoresizingMaskIntoConstraints = false
-        savesPanel.addSubview(back)
+        savesBack.setTitle(L10n.tr("menu.saves.back"), for: .normal)
+        style(savesBack)
+        savesBack.addTarget(self, action: #selector(closeSaves), for: .touchUpInside)
+        savesBack.translatesAutoresizingMaskIntoConstraints = false
+        savesPanel.addSubview(savesBack)
 
         NSLayoutConstraint.activate([
             savesPanel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
@@ -165,18 +172,18 @@ final class MainMenuView: UIView {
             savesPanel.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 24),
             savesPanel.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -24),
 
-            header.topAnchor.constraint(equalTo: savesPanel.topAnchor, constant: 16),
-            header.leadingAnchor.constraint(equalTo: savesPanel.leadingAnchor, constant: 12),
-            header.trailingAnchor.constraint(equalTo: savesPanel.trailingAnchor, constant: -12),
+            savesHeader.topAnchor.constraint(equalTo: savesPanel.topAnchor, constant: 16),
+            savesHeader.leadingAnchor.constraint(equalTo: savesPanel.leadingAnchor, constant: 12),
+            savesHeader.trailingAnchor.constraint(equalTo: savesPanel.trailingAnchor, constant: -12),
 
-            subtitle.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
-            subtitle.leadingAnchor.constraint(equalTo: savesPanel.leadingAnchor, constant: 12),
-            subtitle.trailingAnchor.constraint(equalTo: savesPanel.trailingAnchor, constant: -12),
+            savesSubtitle.topAnchor.constraint(equalTo: savesHeader.bottomAnchor, constant: 6),
+            savesSubtitle.leadingAnchor.constraint(equalTo: savesPanel.leadingAnchor, constant: 12),
+            savesSubtitle.trailingAnchor.constraint(equalTo: savesPanel.trailingAnchor, constant: -12),
 
-            savesScroll.topAnchor.constraint(equalTo: subtitle.bottomAnchor, constant: 14),
+            savesScroll.topAnchor.constraint(equalTo: savesSubtitle.bottomAnchor, constant: 14),
             savesScroll.leadingAnchor.constraint(equalTo: savesPanel.leadingAnchor, constant: 12),
             savesScroll.trailingAnchor.constraint(equalTo: savesPanel.trailingAnchor, constant: -12),
-            savesScroll.bottomAnchor.constraint(equalTo: back.topAnchor, constant: -12),
+            savesScroll.bottomAnchor.constraint(equalTo: savesBack.topAnchor, constant: -12),
 
             savesStack.topAnchor.constraint(equalTo: savesScroll.topAnchor),
             savesStack.leadingAnchor.constraint(equalTo: savesScroll.leadingAnchor),
@@ -184,9 +191,9 @@ final class MainMenuView: UIView {
             savesStack.bottomAnchor.constraint(equalTo: savesScroll.bottomAnchor),
             savesStack.widthAnchor.constraint(equalTo: savesScroll.widthAnchor),
 
-            back.centerXAnchor.constraint(equalTo: savesPanel.centerXAnchor),
-            back.bottomAnchor.constraint(equalTo: savesPanel.bottomAnchor, constant: -16),
-            back.widthAnchor.constraint(equalToConstant: 160)
+            savesBack.centerXAnchor.constraint(equalTo: savesPanel.centerXAnchor),
+            savesBack.bottomAnchor.constraint(equalTo: savesPanel.bottomAnchor, constant: -16),
+            savesBack.widthAnchor.constraint(equalToConstant: 160)
         ])
     }
 
@@ -234,13 +241,6 @@ final class MainMenuView: UIView {
         }
     }
 
-    private func makeButton(_ title: String) -> UIButton {
-        let b = UIButton(type: .system)
-        b.setTitle(title, for: .normal)
-        style(b)
-        return b
-    }
-
     private func style(_ b: UIButton) {
         b.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
         b.setTitleColor(.white, for: .normal)
@@ -268,7 +268,10 @@ final class MainMenuView: UIView {
         onContinueSlot?(slot)
     }
 
-    @objc private func tapSettings() { settingsPanel.isHidden = false }
+    @objc private func tapSettings() {
+        settingsPanel.reload()
+        settingsPanel.isHidden = false
+    }
     @objc private func closeSettings() { settingsPanel.isHidden = true }
 }
 

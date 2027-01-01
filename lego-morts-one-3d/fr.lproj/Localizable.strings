@@ -221,3 +221,24 @@
 "msg.boss_station" = "Gèle GLYTCHER maintenant !";
 "msg.boss_lava" = "GLYTCHER est tombé dans la lave !";
 "msg.boss_speech" = "GLYTCHER a pris des dégâts !\n« Tu n'as sauvé personne ! »";
+
+/* Settings / pause / tape / TV */
+"settings.vision" = "Vision";
+"settings.music" = "Musique";
+"settings.language" = "Langue";
+"settings.close" = "Fermer";
+"btn.pause" = "Pause";
+"pause.title" = "PAUSE";
+"pause.continue" = "Continuer";
+"pause.settings" = "Réglages";
+"pause.items" = "Objets";
+"pause.restart" = "Recommencer au point de contrôle";
+"pause.leave" = "Quitter la partie";
+"item.tape" = "Cassette VHS";
+"hint.tape" = "Touche pour prendre la cassette VHS";
+"hint.tv" = "Touche pour regarder la TV verte";
+"msg.tape" = "Cassette VHS ajoutée à ton inventaire !";
+"msg.tv" = "Il y a trop de danger dans ce village.\nNous avons préparé des lampes s'il fait trop sombre.";
+"msg.checkpoint" = "Retour au début de cet objectif.";
+"speech.tv" = "Il y a trop de danger dans ce village. Nous avons préparé des lampes s'il fait trop sombre.";
+"speech.glytcher" = "Tu n'as sauvé personne !";

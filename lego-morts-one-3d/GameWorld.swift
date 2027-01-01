@@ -107,6 +107,7 @@ final class GameWorld {
     private(set) var roadsBuilt = false
     private(set) var holeCodeUnlocked = false
     private(set) var flashlightTaken = false
+    private(set) var tapeTaken = false
     private(set) var secretHouseInside = false
     private let ambientLight = SCNNode()
     private let moonLight = SCNNode()
@@ -115,6 +116,9 @@ final class GameWorld {
     var secretHousePos = SIMD3<Float>(28, 0, 28)
     var secretHouseHalf: Float = 3.4
     var flashlightNode = SCNNode()
+    var tapeNode = SCNNode()
+    var tvNode = SCNNode()
+    private var warningNode = SCNNode()
     var littleTrainNode = SCNNode()
     var mineCartNode = SCNNode()
     var holePads: [(name: String, node: SCNNode, colorKey: String)] = []
@@ -911,11 +915,25 @@ final class GameWorld {
         warning.position = SCNVector3(-half - 0.14, 1.7, 0)
         warning.eulerAngles = SCNVector3(0, -Float.pi / 2, 0)
         secretHouseRoot.addChildNode(warning)
+        warningNode = warning
 
         let made = Props.chainedSkeleton()
         made.root.position = SCNVector3(0.4, 0, -0.4)
         secretHouseRoot.addChildNode(made.root)
         flashlightNode = made.flashlight
+
+        let table = Props.table()
+        table.position = SCNVector3(1.55, 0, 1.35)
+        secretHouseRoot.addChildNode(table)
+
+        tapeNode = Props.vhsTape()
+        tapeNode.position = SCNVector3(1.15, 0.88, 1.35)
+        secretHouseRoot.addChildNode(tapeNode)
+
+        tvNode = Props.greenTV()
+        tvNode.position = SCNVector3(1.9, 0.82, 1.28)
+        tvNode.eulerAngles = SCNVector3(0, Float.pi, 0)
+        secretHouseRoot.addChildNode(tvNode)
 
         let circle = Props.bloodCircle(radius: 1.5)
         circle.position = SCNVector3(0.2, 0.04, 0.3)
@@ -967,8 +985,7 @@ final class GameWorld {
 
     func tryTakeFlashlight(at point: SIMD3<Float>) -> Bool {
         guard secretHouseInside, !flashlightTaken else { return false }
-        let worldPos = flashlightNode.presentation.worldPosition
-        if simd_length(SIMD2<Float>(point.x - worldPos.x, point.z - worldPos.z)) < 3 {
+        if distanceXZ(point, flashlightNode.worldPosition) < 3 {
             giveFlashlight()
             return true
         }
@@ -978,6 +995,70 @@ final class GameWorld {
     func giveFlashlight() {
         flashlightTaken = true
         flashlightNode.isHidden = true
+    }
+
+    func tryTakeTape(at point: SIMD3<Float>) -> Bool {
+        guard secretHouseInside, !tapeTaken else { return false }
+        if distanceXZ(point, tapeNode.worldPosition) < 2.6 {
+            giveTape()
+            return true
+        }
+        return false
+    }
+
+    /// Nearest secret-house action: flashlight, VHS tape, or the green TV.
+    func nearestSecretAction(at point: SIMD3<Float>) -> String? {
+        guard secretHouseInside else { return nil }
+        var best: String?
+        var bestD = Float.greatestFiniteMagnitude
+        if !flashlightTaken {
+            let d = distanceXZ(point, flashlightNode.worldPosition)
+            if d < 3 && d < bestD { best = "flashlight"; bestD = d }
+        }
+        if !tapeTaken {
+            let d = distanceXZ(point, tapeNode.worldPosition)
+            if d < 2.6 && d < bestD { best = "tape"; bestD = d }
+        }
+        let tvD = distanceXZ(point, tvNode.worldPosition)
+        if tvD < 2.8 && tvD < bestD { best = "tv"; bestD = tvD }
+        return best
+    }
+
+    /// Take whichever leftover pickup is closer, so the tape and flashlight do not steal each other's tap.
+    func tryTakeNearestPickup(at point: SIMD3<Float>) -> String? {
+        switch nearestSecretAction(at: point) {
+        case "flashlight":
+            giveFlashlight()
+            return "flashlight"
+        case "tape":
+            giveTape()
+            return "tape"
+        default:
+            return nil
+        }
+    }
+
+    private func distanceXZ(_ a: SIMD3<Float>, _ b: SCNVector3) -> Float {
+        simd_length(SIMD2<Float>(a.x - b.x, a.z - b.z))
+    }
+
+    func giveTape() {
+        tapeTaken = true
+        tapeNode.isHidden = true
+    }
+
+    func nearTV(at point: SIMD3<Float>) -> Bool {
+        guard secretHouseInside else { return false }
+        return distanceXZ(point, tvNode.worldPosition) < 2.8
+    }
+
+    func refreshLocalizedProps() {
+        let next = Props.wallText(L10n.tr("wall.dont_enter"))
+        next.position = warningNode.position
+        next.eulerAngles = warningNode.eulerAngles
+        warningNode.removeFromParentNode()
+        secretHouseRoot.addChildNode(next)
+        warningNode = next
     }
 
     /// Dark levels are dim. The picked-up flashlight lights them back up.
@@ -1051,6 +1132,8 @@ final class GameWorld {
         littleTrainNode.position = SCNVector3(holeCenter.x + 8, 0, holeCenter.z + 6)
         flashlightTaken = false
         flashlightNode.isHidden = false
+        tapeTaken = false
+        tapeNode.isHidden = false
         secretHouseInside = false
         setDarkLevel(false)
     }

@@ -17,6 +17,7 @@ enum SaveGameStore {
         var label: String
         var finished: Bool
         var flashlight: Bool?
+        var tape: Bool?
     }
 
     private static let savesKey = "legoMortsOne.saves.v2"
@@ -88,6 +89,14 @@ enum SaveGameStore {
         var slots = load()
         guard let idx = slots.firstIndex(where: { $0.id == active.id }) else { return }
         slots[idx].flashlight = true
+        save(slots)
+    }
+
+    static func saveTape() {
+        guard let active = activeSlot() else { return }
+        var slots = load()
+        guard let idx = slots.firstIndex(where: { $0.id == active.id }) else { return }
+        slots[idx].tape = true
         save(slots)
     }
 

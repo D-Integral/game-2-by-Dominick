@@ -221,3 +221,24 @@
 "msg.boss_station" = "Freeze GLYTCHER now!";
 "msg.boss_lava" = "GLYTCHER fell into the lava!";
 "msg.boss_speech" = "GLYTCHER took damage!\n\"You saved no one!\"";
+
+/* Settings / pause / tape / TV */
+"settings.vision" = "Vision";
+"settings.music" = "Music";
+"settings.language" = "Language";
+"settings.close" = "Close";
+"btn.pause" = "Pause";
+"pause.title" = "PAUSED";
+"pause.continue" = "Continue";
+"pause.settings" = "Settings";
+"pause.items" = "Items";
+"pause.restart" = "Restart at Checkpoint";
+"pause.leave" = "Leave Game";
+"item.tape" = "VHS tape";
+"hint.tape" = "Tap to take the VHS tape";
+"hint.tv" = "Tap to watch the green TV";
+"msg.tape" = "VHS tape added to your inventory!";
+"msg.tv" = "There is too much danger in this village.\nWe prepared some flashlights if it is too dark.";
+"msg.checkpoint" = "Back to the start of this objective.";
+"speech.tv" = "There is too much danger in this village. We prepared some flashlights if it is too dark.";
+"speech.glytcher" = "You saved no one!";

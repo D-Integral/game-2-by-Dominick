@@ -364,6 +364,66 @@ enum Props {
         return (root, flashlight)
     }
 
+    static func table() -> SCNNode {
+        let root = SCNNode()
+        let wood = UIColor(red: 0.38, green: 0.24, blue: 0.12, alpha: 1)
+        let top = LegoBuilder.brick(width: 1.6, height: 0.08, length: 0.85, color: wood)
+        top.position = SCNVector3(0, 0.78, 0)
+        root.addChildNode(top)
+        for x: Float in [-0.68, 0.68] {
+            for z: Float in [-0.32, 0.32] {
+                let leg = LegoBuilder.brick(width: 0.1, height: 0.78, length: 0.1, color: wood)
+                leg.position = SCNVector3(x, 0.39, z)
+                root.addChildNode(leg)
+            }
+        }
+        return root
+    }
+
+    static func vhsTape() -> SCNNode {
+        let tape = SCNNode()
+        tape.name = "vhsTape"
+        let body = LegoBuilder.brick(width: 0.38, height: 0.08, length: 0.22, color: UIColor(white: 0.08, alpha: 1))
+        tape.addChildNode(body)
+        let label = LegoBuilder.brick(width: 0.28, height: 0.01, length: 0.1, color: UIColor(red: 0.85, green: 0.8, blue: 0.55, alpha: 1))
+        label.position = SCNVector3(0, 0.05, 0)
+        tape.addChildNode(label)
+        let spoolL = SCNNode(geometry: SCNCylinder(radius: 0.035, height: 0.02))
+        let spoolR = SCNNode(geometry: SCNCylinder(radius: 0.035, height: 0.02))
+        let spoolMat = SCNMaterial()
+        spoolMat.diffuse.contents = UIColor(white: 0.22, alpha: 1)
+        spoolL.geometry?.materials = [spoolMat]
+        spoolR.geometry?.materials = [spoolMat]
+        spoolL.position = SCNVector3(-0.08, 0.05, 0)
+        spoolR.position = SCNVector3(0.08, 0.05, 0)
+        tape.addChildNode(spoolL)
+        tape.addChildNode(spoolR)
+        return tape
+    }
+
+    static func greenTV() -> SCNNode {
+        let tv = SCNNode()
+        tv.name = "greenTV"
+        let shell = LegoBuilder.brick(width: 0.95, height: 0.7, length: 0.32, color: UIColor(white: 0.12, alpha: 1))
+        shell.position = SCNVector3(0, 0.38, 0)
+        tv.addChildNode(shell)
+        let screen = LegoBuilder.brick(width: 0.78, height: 0.54, length: 0.04, color: UIColor(red: 0.15, green: 0.85, blue: 0.28, alpha: 1))
+        screen.position = SCNVector3(0, 0.4, 0.17)
+        if let mat = screen.geometry?.firstMaterial {
+            mat.emission.contents = UIColor(red: 0.1, green: 0.7, blue: 0.2, alpha: 1)
+        }
+        tv.addChildNode(screen)
+        let glow = SCNNode()
+        glow.light = SCNLight()
+        glow.light?.type = .omni
+        glow.light?.color = UIColor(red: 0.25, green: 1.0, blue: 0.35, alpha: 1)
+        glow.light?.intensity = 180
+        glow.light?.attenuationEndDistance = 4
+        glow.position = SCNVector3(0, 0.35, 0.4)
+        tv.addChildNode(glow)
+        return tv
+    }
+
     static func colorPad(color: UIColor, name: String) -> SCNNode {
         let root = SCNNode()
         root.name = name

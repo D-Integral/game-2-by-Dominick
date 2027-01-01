@@ -68,4 +68,26 @@ struct lego_morts_one_3dTests {
         #expect(messages.contains(L10n.tr("msg.boss_speech")))
     }
 
+    @MainActor @Test func tapeAndTVInSecretHouse() {
+        let world = GameWorld()
+        let d = GameDirector(world: world)
+        d.onCutscene = { _, done in done() }
+        d.start()
+        world.enterSecretHouse()
+        #expect(!world.tapeTaken)
+        // Tape sits on the table at local (1.15, 0.88, 1.35) inside the secret house.
+        let tape = world.secretHousePos + SIMD3<Float>(1.15, 0, 1.35)
+        world.player.place(at: tape, yaw: 0)
+        #expect(d.canTapInteract())
+        d.tryInteract()
+        #expect(world.tapeTaken)
+        let tv = world.secretHousePos + SIMD3<Float>(1.9, 0, 1.28)
+        world.player.place(at: tv, yaw: 0)
+        #expect(world.nearTV(at: world.player.position))
+        var heardTV = false
+        d.onSpeakTV = { heardTV = true }
+        d.tryInteract()
+        #expect(heardTV)
+    }
+
 }
